@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self';"
+  />
+  <title>Open-TWR — Zero-Upload Portfolio Time-Weighted Return Calculator</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark">TW</div>
+        <span class="brand-name">Open-TWR</span>
+        <span class="privacy-pill" title="Verified via strict Content-Security-Policy (connect-src 'self')">
+          🔒 100% Local
+        </span>
+      </div>
+
+      <div class="nav-actions">
+        <button id="btn-demo-top" class="btn btn-primary" type="button">Try 3Y Demo</button>
+        <button id="btn-template" class="btn btn-ghost" type="button">Template CSV</button>
+        <span class="nfa-pill">
+          NFA
+          <span class="tip tip-down" tabindex="0">?
+            <span class="tip-box">
+              <strong>Not Financial Advice.</strong> Open-TWR is a free, open-source (MIT) mathematical utility running entirely in your browser. Verify all numbers against official brokerage statements.
+            </span>
+          </span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="dropzone" class="dropzone" aria-label="CSV Upload Area">
+      <div>
+        <h1 class="dropzone-title">Drop your brokerage CSV to compute True Time-Weighted Return</h1>
+        <p class="dropzone-sub">
+          Your file never leaves your browser RAM — zero servers, zero uploads, zero sign-up.
+        </p>
+      </div>
+      <div class="broker-tags">
+        <span class="broker-tag">Generic (date,nav,cashflow)</span>
+        <span class="broker-tag">Fidelity</span>
+        <span class="broker-tag">Charles Schwab</span>
+        <span class="broker-tag">IBKR Activity</span>
+        <span class="broker-tag">Robinhood</span>
+      </div>
+      <div class="dropzone-actions">
+        <button id="btn-pick-csv" class="btn btn-primary" type="button">Choose CSV File</button>
+        <button id="btn-demo-hero" class="btn" type="button">Load 3Y Demo Portfolio</button>
+      </div>
+      <input id="csv-input" type="file" accept=".csv,text/csv" />
+    </section>
+
+    <div id="error-box" class="alert alert-error" role="alert"></div>
+    <div id="warn-box" class="alert alert-warn" role="status"></div>
+
+    <section id="results-section" aria-live="polite">
+      <div class="hero">
+        <div>
+          <div class="hero-eyebrow">
+            <span>
+              True Time-Weighted Return (TWR)
+              <span class="tip" tabindex="0">?
+                <span class="tip-box">
+                  <strong>Time-Weighted Return (TWR)</strong> chain-links sub-period returns between every deposit or withdrawal so adding cash (like a $7,000 IRA contribution) never distorts your real strategy skill.
+                </span>
+              </span>
+            </span>
+            <span id="source-badge" class="source-badge"></span>
+          </div>
+          <p id="hero-twr" class="hero-number neutral">—</p>
+          <div id="hero-meta" class="hero-meta"></div>
+        </div>
+
+        <div class="hero-cta">
+          <button id="btn-share-card" class="btn btn-primary" type="button">
+            Export Privacy Card (PNG)
+          </button>
+        </div>
+      </div>
+
+      <div class="metric-strip">
+        <div class="metric-card">
+          <div class="metric-label">
+            Annualized CAGR
+            <span class="tip" tabindex="0">?
+              <span class="tip-box">
+                Compound Annual Growth Rate of your TWR curve: <code>(1 + TWR)^(365 / days) - 1</code>. Requires at least 30 days of history.
+              </span>
+            </span>
+          </div>
+          <div id="metric-cagr" class="metric-val neutral">—</div>
+          <div class="metric-sub">Strategy skill pace / yr</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">
+            XIRR (Money-Weighted)
+            <span class="tip" tabindex="0">?
+              <span class="tip-box">
+                <strong>Money-Weighted Return (XIRR)</strong> reflects your personal dollar-weighted timing — including whether you deposited more before a rally or before a dip.
+              </span>
+            </span>
+          </div>
+          <div id="metric-xirr" class="metric-val neutral">—</div>
+          <div class="metric-sub">Dollar-timed annualized</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">
+            Max Drawdown
+            <span class="tip" tabindex="0">?
+              <span class="tip-box">
+                Largest peak-to-trough percentage drop on your cashflow-adjusted TWR equity curve.
+              </span>
+            </span>
+          </div>
+          <div id="metric-dd" class="metric-val neutral">—</div>
+          <div class="metric-sub">Peak-to-trough TWR drop</div>
+        </div>
+
+        <div class="metric-card">
+          <div class="metric-label">
+            PME Benchmark XIRR
+            <span class="tip" tabindex="0">?
+              <span class="tip-box">
+                <strong>Public Market Equivalent (PME):</strong> simulates investing your exact starting balance and exact deposit/withdrawal dates into the selected ETF.
+              </span>
+            </span>
+          </div>
+          <div id="metric-pme" class="metric-val neutral">—</div>
+          <div id="metric-pme-sub" class="metric-sub">Same cashflows in SPY</div>
+        </div>
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-header">
+          <h2 class="chart-title">Cumulative Return vs Benchmark</h2>
+          <div class="chart-controls" role="group" aria-label="Select Benchmark">
+            <button class="bench-pill active" data-bench="SPY" type="button">SPY</button>
+            <button class="bench-pill" data-bench="QQQ" type="button">QQQ</button>
+            <button class="bench-pill" data-bench="VTI" type="button">VTI</button>
+          </div>
+        </div>
+
+        <div class="chart-legend">
+          <span class="legend-item">
+            <span class="swatch swatch-port"></span>
+            <span id="legend-port">Portfolio TWR</span>
+          </span>
+          <span class="legend-item">
+            <span class="swatch swatch-bench"></span>
+            <span id="legend-bench">SPY Total Return</span>
+          </span>
+          <span class="legend-item" style="color: #6F809B; font-size: 11.5px;">
+            ● Amber/Rose dots mark external deposits/withdrawals
+          </span>
+        </div>
+
+        <div class="chart-wrap">
+          <svg id="chart-svg" class="chart-svg" role="img" aria-label="TWR vs Benchmark Line Chart"></svg>
+          <div id="chart-tooltip" class="chart-tooltip"></div>
+        </div>
+      </div>
+
+      <details class="audit-details">
+        <summary>
+          <span>External Cashflow &amp; Audit Log (<span id="audit-count">0</span>)</span>
+        </summary>
+        <div class="audit-body">
+          <p class="audit-note">
+            Every external deposit/withdrawal below is neutralized in the TWR chain-link formula <code>r = (V_end - CF) / V_start - 1</code>. Dollar figures stay strictly inside this local tab and are never included in the exported Privacy PNG Card.
+          </p>
+          <div class="table-scroll">
+            <table class="audit-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Type</th>
+                  <th>Description</th>
+                  <th class="num">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="audit-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <footer class="footer">
+      <div>
+        Built by <a href="https://eightslotlogger.github.io" target="_blank" rel="noopener">Eight-Slot Logger</a> · MIT Open Source · Educational tool only — Not financial advice.
+      </div>
+      <div id="bench-updated"></div>
+    </footer>
+  </main>
+
+  <script src="data/benchmarks.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/parsers.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,629 @@
+/**
+ * Open-TWR Application Controller, Interactive SVG Chart & Privacy PNG Share Card Exporter.
+ * Zero external dependencies. 100% browser-local execution.
+ */
+
+(function () {
+  "use strict";
+
+  const Engine = window.OpenTwrEngine;
+  const Parsers = window.OpenTwrParsers;
+
+  const state = {
+    benchmarks: null,
+    selectedBench: "SPY",
+    parsed: null,
+    twr: null,
+    xirrPct: null,
+    benchSeries: [],
+    pme: null,
+    sourceLabel: "",
+  };
+
+  // DOM Elements
+  const dropzone = document.getElementById("dropzone");
+  const csvInput = document.getElementById("csv-input");
+  const btnPick = document.getElementById("btn-pick-csv");
+  const btnDemoTop = document.getElementById("btn-demo-top");
+  const btnDemoHero = document.getElementById("btn-demo-hero");
+  const btnTemplate = document.getElementById("btn-template");
+  const btnShareCard = document.getElementById("btn-share-card");
+  const errorBox = document.getElementById("error-box");
+  const warnBox = document.getElementById("warn-box");
+  const resultsSection = document.getElementById("results-section");
+
+  const elSourceBadge = document.getElementById("source-badge");
+  const elHeroTwr = document.getElementById("hero-twr");
+  const elHeroMeta = document.getElementById("hero-meta");
+  const elMetricCagr = document.getElementById("metric-cagr");
+  const elMetricXirr = document.getElementById("metric-xirr");
+  const elMetricDd = document.getElementById("metric-dd");
+  const elMetricPme = document.getElementById("metric-pme");
+  const elMetricPmeSub = document.getElementById("metric-pme-sub");
+
+  const elLegendPort = document.getElementById("legend-port");
+  const elLegendBench = document.getElementById("legend-bench");
+  const elChartSvg = document.getElementById("chart-svg");
+  const elChartTooltip = document.getElementById("chart-tooltip");
+  const elAuditCount = document.getElementById("audit-count");
+  const elAuditBody = document.getElementById("audit-table-body");
+  const elBenchUpdated = document.getElementById("bench-updated");
+
+  function fmtSignedPct(val, digits = 2) {
+    if (val === null || val === undefined || !Number.isFinite(val)) return "—";
+    const sign = val > 0 ? "+" : "";
+    return `${sign}${val.toFixed(digits)}%`;
+  }
+
+  function fmtCurrency(val) {
+    if (val === null || val === undefined || !Number.isFinite(val)) return "—";
+    const abs = Math.abs(val);
+    const sign = val < 0 ? "-" : val > 0 ? "+" : "";
+    return `${sign}$${abs.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
+
+  function setValueClass(el, val) {
+    el.classList.remove("pos", "neg", "neutral");
+    if (val === null || val === undefined || !Number.isFinite(val)) {
+      el.classList.add("neutral");
+    } else if (val > 0) {
+      el.classList.add("pos");
+    } else if (val < 0) {
+      el.classList.add("neg");
+    } else {
+      el.classList.add("neutral");
+    }
+  }
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.classList.add("show");
+  }
+
+  function clearAlerts() {
+    errorBox.textContent = "";
+    errorBox.classList.remove("show");
+    warnBox.textContent = "";
+    warnBox.classList.remove("show");
+  }
+
+  function showWarnings(warnings) {
+    if (warnings && warnings.length > 0) {
+      warnBox.textContent = "Note: " + warnings.join(" ");
+      warnBox.classList.add("show");
+    } else {
+      warnBox.textContent = "";
+      warnBox.classList.remove("show");
+    }
+  }
+
+  async function loadBenchmarks() {
+    if (window.OPEN_TWR_BENCHMARKS && window.OPEN_TWR_BENCHMARKS.dates) {
+      state.benchmarks = window.OPEN_TWR_BENCHMARKS;
+    } else {
+      try {
+        const resp = await fetch("data/benchmarks.json");
+        if (resp.ok) {
+          state.benchmarks = await resp.json();
+        }
+      } catch (_err) {
+        // Offline file:// fallback handled by data/benchmarks.js script tag
+      }
+    }
+    if (state.benchmarks && elBenchUpdated) {
+      elBenchUpdated.textContent = `Benchmarks (SPY/QQQ/VTI) through ${state.benchmarks.end_date}`;
+    }
+  }
+
+  function processCsvText(csvText, sourceLabel) {
+    clearAlerts();
+    try {
+      const parsed = Parsers.parseBrokerCsv(csvText);
+      showWarnings(parsed.warnings);
+      const twr = Engine.computeTwrSeries(parsed.valuations, parsed.cashflows);
+      const firstPt = twr.series[0];
+      const lastPt = twr.series[twr.series.length - 1];
+      const xirrPct = Engine.computeXirrPct(
+        firstPt.date,
+        firstPt.nav,
+        parsed.cashflows,
+        lastPt.date,
+        lastPt.nav
+      );
+
+      state.parsed = parsed;
+      state.twr = twr;
+      state.xirrPct = xirrPct;
+      state.sourceLabel = sourceLabel || parsed.broker;
+
+      dropzone.classList.add("compact");
+      resultsSection.classList.add("visible");
+      recomputeBenchmarkAndRender();
+    } catch (err) {
+      showError(err && err.message ? err.message : "Failed to parse CSV file.");
+    }
+  }
+
+  function recomputeBenchmarkAndRender() {
+    if (!state.twr) return;
+    const sym = state.selectedBench;
+    const dates = state.twr.series.map((p) => p.date);
+    const benchDates = state.benchmarks ? state.benchmarks.dates : [];
+    const benchCloses =
+      state.benchmarks && state.benchmarks.closes ? state.benchmarks.closes[sym] : [];
+
+    state.benchSeries = Engine.alignBenchmarkSeries(dates, benchDates, benchCloses);
+    const firstPt = state.twr.series[0];
+    const lastPt = state.twr.series[state.twr.series.length - 1];
+    state.pme = Engine.computePmeSummary(
+      firstPt.date,
+      firstPt.nav,
+      state.parsed.cashflows,
+      lastPt.date,
+      benchDates,
+      benchCloses
+    );
+
+    renderMetrics();
+    renderChart();
+    renderAuditTable();
+  }
+
+  function renderMetrics() {
+    const twr = state.twr;
+    const sym = state.selectedBench;
+    const benchEnd =
+      state.benchSeries.length > 0 ? state.benchSeries[state.benchSeries.length - 1] : 0;
+    const alphaPct = twr.totalTwrPct - benchEnd;
+
+    elSourceBadge.textContent = state.sourceLabel;
+    elHeroTwr.textContent = fmtSignedPct(twr.totalTwrPct);
+    setValueClass(elHeroTwr, twr.totalTwrPct);
+
+    const flowCount = state.parsed.cashflows.length;
+    elHeroMeta.textContent = `${twr.startDate} → ${twr.endDate}  ·  ${twr.series.length} snapshots  ·  ${flowCount} external cashflow${flowCount === 1 ? "" : "s"}  ·  vs ${sym}: ${fmtSignedPct(alphaPct)}`;
+
+    elMetricCagr.textContent = fmtSignedPct(twr.cagrPct);
+    setValueClass(elMetricCagr, twr.cagrPct);
+
+    elMetricXirr.textContent = fmtSignedPct(state.xirrPct);
+    setValueClass(elMetricXirr, state.xirrPct);
+
+    elMetricDd.textContent = fmtSignedPct(twr.maxDrawdownPct);
+    setValueClass(elMetricDd, twr.maxDrawdownPct < 0 ? -1 : 0);
+
+    if (state.pme && Number.isFinite(state.pme.pmeXirrPct)) {
+      elMetricPme.textContent = fmtSignedPct(state.pme.pmeXirrPct);
+      setValueClass(elMetricPme, state.pme.pmeXirrPct);
+      if (Number.isFinite(state.xirrPct)) {
+        const diff = state.xirrPct - state.pme.pmeXirrPct;
+        elMetricPmeSub.textContent = `Same cashflows in ${sym} (Your XIRR ${diff >= 0 ? "+" : ""}${diff.toFixed(2)}%/yr)`;
+      } else {
+        elMetricPmeSub.textContent = `Annualized XIRR if deposits bought ${sym}`;
+      }
+    } else {
+      elMetricPme.textContent = "—";
+      setValueClass(elMetricPme, null);
+      elMetricPmeSub.textContent = `Requires ${sym} price overlap`;
+    }
+
+    elLegendPort.textContent = `Portfolio TWR (${fmtSignedPct(twr.totalTwrPct)})`;
+    elLegendBench.textContent = `${sym} Total Return (${fmtSignedPct(benchEnd)})`;
+  }
+
+  function renderChart() {
+    const series = state.twr.series;
+    const bench = state.benchSeries;
+    const sym = state.selectedBench;
+
+    const W = 980;
+    const H = 340;
+    const padL = 56;
+    const padR = 20;
+    const padT = 20;
+    const padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const allVals = [0];
+    for (let i = 0; i < series.length; i++) {
+      allVals.push(series[i].twrPct);
+      if (Number.isFinite(bench[i])) allVals.push(bench[i]);
+    }
+    let yMin = Math.min(...allVals);
+    let yMax = Math.max(...allVals);
+    const span = Math.max(4, yMax - yMin);
+    yMin -= span * 0.1;
+    yMax += span * 0.12;
+
+    const xOf = (i) =>
+      series.length <= 1 ? padL : padL + (i / (series.length - 1)) * plotW;
+    const yOf = (v) => padT + ((yMax - v) / (yMax - yMin)) * plotH;
+
+    // Grid lines (5 ticks)
+    const ticks = 5;
+    let gridSvg = "";
+    for (let t = 0; t <= ticks; t++) {
+      const val = yMin + (t / ticks) * (yMax - yMin);
+      const y = yOf(val);
+      gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#1E283B" stroke-dasharray="3 4" />`;
+      gridSvg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#6F809B" font-size="11" font-family="SF Mono, monospace">${val >= 0 ? "+" : ""}${val.toFixed(0)}%</text>`;
+    }
+
+    // Zero baseline
+    const yZero = yOf(0);
+    if (yZero >= padT && yZero <= H - padB) {
+      gridSvg += `<line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="#334155" stroke-width="1.2" />`;
+    }
+
+    // X-axis date labels (up to 6 evenly spaced)
+    const xCount = Math.min(6, series.length);
+    for (let k = 0; k < xCount; k++) {
+      const idx = Math.round((k / Math.max(1, xCount - 1)) * (series.length - 1));
+      const x = xOf(idx);
+      const anchor = k === 0 ? "start" : k === xCount - 1 ? "end" : "middle";
+      gridSvg += `<text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="${anchor}" fill="#6F809B" font-size="11" font-family="SF Mono, monospace">${series[idx].date}</text>`;
+    }
+
+    // Build paths
+    const portPts = series.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.twrPct).toFixed(1)}`);
+    const benchPts = series.map((_, i) => `${xOf(i).toFixed(1)},${yOf(bench[i] || 0).toFixed(1)}`);
+    const portLine = `M ${portPts.join(" L ")}`;
+    const benchLine = `M ${benchPts.join(" L ")}`;
+    const areaBaseY = Math.min(H - padB, Math.max(padT, yZero));
+    const portArea = `${portLine} L ${xOf(series.length - 1).toFixed(1)},${areaBaseY.toFixed(1)} L ${xOf(0).toFixed(1)},${areaBaseY.toFixed(1)} Z`;
+
+    // Cashflow markers along portfolio curve
+    let cfMarkers = "";
+    for (let i = 1; i < series.length; i++) {
+      if (Math.abs(series[i].cf) > 1e-9) {
+        const cx = xOf(i).toFixed(1);
+        const cy = yOf(series[i].twrPct).toFixed(1);
+        const col = series[i].cf > 0 ? "#F59E0B" : "#F43F5E";
+        cfMarkers += `<circle cx="${cx}" cy="${cy}" r="4" fill="${col}" stroke="#090C11" stroke-width="1.5" />`;
+      }
+    }
+
+    elChartSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    elChartSvg.innerHTML = `
+      <defs>
+        <linearGradient id="portGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#10B981" stop-opacity="0.28" />
+          <stop offset="100%" stop-color="#10B981" stop-opacity="0.01" />
+        </linearGradient>
+      </defs>
+      ${gridSvg}
+      <path d="${portArea}" fill="url(#portGrad)" />
+      <path d="${benchLine}" fill="none" stroke="#38BDF8" stroke-width="2" stroke-dasharray="5 4" opacity="0.9" />
+      <path d="${portLine}" fill="none" stroke="#10B981" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
+      ${cfMarkers}
+      <line id="hover-line" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="#94A3B8" stroke-width="1" stroke-dasharray="3 3" opacity="0" />
+      <circle id="hover-dot-port" cx="0" cy="0" r="5" fill="#10B981" stroke="#090C11" stroke-width="2" opacity="0" />
+      <circle id="hover-dot-bench" cx="0" cy="0" r="4.5" fill="#38BDF8" stroke="#090C11" stroke-width="2" opacity="0" />
+      <rect id="hover-capture" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair" />
+    `;
+
+    // Interactive crosshair
+    const capture = document.getElementById("hover-capture");
+    const hLine = document.getElementById("hover-line");
+    const hDotP = document.getElementById("hover-dot-port");
+    const hDotB = document.getElementById("hover-dot-bench");
+
+    function onMove(ev) {
+      const rect = elChartSvg.getBoundingClientRect();
+      const relX = ((ev.clientX - rect.left) / rect.width) * W;
+      const clamped = Math.max(padL, Math.min(W - padR, relX));
+      const frac = (clamped - padL) / plotW;
+      const idx = Math.max(0, Math.min(series.length - 1, Math.round(frac * (series.length - 1))));
+
+      const pt = series[idx];
+      const bVal = bench[idx] || 0;
+      const cx = xOf(idx);
+      const cyP = yOf(pt.twrPct);
+      const cyB = yOf(bVal);
+
+      hLine.setAttribute("x1", cx.toFixed(1));
+      hLine.setAttribute("x2", cx.toFixed(1));
+      hLine.setAttribute("opacity", "0.8");
+      hDotP.setAttribute("cx", cx.toFixed(1));
+      hDotP.setAttribute("cy", cyP.toFixed(1));
+      hDotP.setAttribute("opacity", "1");
+      hDotB.setAttribute("cx", cx.toFixed(1));
+      hDotB.setAttribute("cy", cyB.toFixed(1));
+      hDotB.setAttribute("opacity", "1");
+
+      const cfLine =
+        Math.abs(pt.cf) > 1e-9
+          ? `<div class="tt-row"><span style="color:#F59E0B">Cashflow</span><span>${fmtCurrency(pt.cf)}</span></div>`
+          : "";
+      elChartTooltip.innerHTML = `
+        <div class="tt-date">${pt.date}</div>
+        <div class="tt-row"><span style="color:#10B981">Portfolio TWR</span><span>${fmtSignedPct(pt.twrPct)}</span></div>
+        <div class="tt-row"><span style="color:#38BDF8">${sym}</span><span>${fmtSignedPct(bVal)}</span></div>
+        <div class="tt-row"><span style="color:#A3B1C6">Spread</span><span>${fmtSignedPct(pt.twrPct - bVal)}</span></div>
+        ${cfLine}
+      `;
+      elChartTooltip.classList.add("show");
+
+      const pxX = (cx / W) * rect.width;
+      const leftPos = pxX > rect.width * 0.65 ? pxX - 208 : pxX + 14;
+      elChartTooltip.style.left = `${Math.max(8, leftPos)}px`;
+      elChartTooltip.style.top = "12px";
+    }
+
+    function onLeave() {
+      hLine.setAttribute("opacity", "0");
+      hDotP.setAttribute("opacity", "0");
+      hDotB.setAttribute("opacity", "0");
+      elChartTooltip.classList.remove("show");
+    }
+
+    capture.addEventListener("mousemove", onMove);
+    capture.addEventListener("mouseleave", onLeave);
+  }
+
+  function renderAuditTable() {
+    const flows = state.parsed.cashflows || [];
+    const series = state.twr.series || [];
+    elAuditCount.textContent = `${flows.length} cashflow${flows.length === 1 ? "" : "s"} · ${series.length} valuation points`;
+
+    if (flows.length === 0) {
+      elAuditBody.innerHTML = `<tr><td colspan="4" style="color:#6F809B">No external deposits or withdrawals detected (pure buy-and-hold period).</td></tr>`;
+      return;
+    }
+    elAuditBody.innerHTML = flows
+      .map((f) => {
+        const cls = f.amount >= 0 ? "pos" : "neg";
+        const kind = f.amount >= 0 ? "Deposit" : "Withdrawal";
+        return `<tr>
+          <td>${f.date}</td>
+          <td>${kind}</td>
+          <td>${(f.note || "").replace(/</g, "&lt;")}</td>
+          <td class="num ${cls}">${fmtCurrency(f.amount)}</td>
+        </tr>`;
+      })
+      .join("");
+  }
+
+  /**
+   * Export a crisp 1200x675 Privacy Share Card (PNG) with STRICTLY percentage-only metrics
+   * and ZERO dollar amounts ($), safe for public sharing on Reddit/X/Bluesky/Threads.
+   */
+  function exportPrivacyShareCard() {
+    if (!state.twr) return;
+    const twr = state.twr;
+    const bench = state.benchSeries;
+    const sym = state.selectedBench;
+    const benchEnd = bench.length > 0 ? bench[bench.length - 1] : 0;
+    const spread = twr.totalTwrPct - benchEnd;
+
+    const canvas = document.createElement("canvas");
+    const W = 1200;
+    const H = 675;
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+
+    // Background
+    ctx.fillStyle = "#090C11";
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle border card
+    ctx.strokeStyle = "#1E283B";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(24, 24, W - 48, H - 48);
+
+    // Header brand
+    ctx.fillStyle = "#10B981";
+    ctx.fillRect(56, 56, 10, 28);
+    ctx.fillStyle = "#F8FAFC";
+    ctx.font = "700 22px -apple-system, Inter, sans-serif";
+    ctx.fillText("OPEN-TWR  ·  VERIFIED TIME-WEIGHTED RETURN", 78, 78);
+
+    ctx.fillStyle = "#6F809B";
+    ctx.font = "600 16px SF Mono, Menlo, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(`${twr.startDate}  →  ${twr.endDate}`, W - 56, 76);
+    ctx.textAlign = "left";
+
+    // Hero TWR %
+    ctx.fillStyle = twr.totalTwrPct >= 0 ? "#10B981" : "#F43F5E";
+    ctx.font = "800 68px SF Mono, Menlo, monospace";
+    ctx.fillText(fmtSignedPct(twr.totalTwrPct), 56, 168);
+
+    // Secondary % pills (ZERO $ amounts)
+    const stats = [
+      { label: "ANNUALIZED CAGR", val: fmtSignedPct(twr.cagrPct), col: "#F8FAFC" },
+      { label: `VS ${sym}`, val: fmtSignedPct(spread), col: spread >= 0 ? "#10B981" : "#F43F5E" },
+      { label: "MAX DRAWDOWN", val: fmtSignedPct(twr.maxDrawdownPct), col: "#F43F5E" },
+    ];
+    let sx = 540;
+    for (const st of stats) {
+      ctx.fillStyle = "#6F809B";
+      ctx.font = "600 13px SF Mono, Menlo, monospace";
+      ctx.fillText(st.label, sx, 124);
+      ctx.fillStyle = st.col;
+      ctx.font = "700 28px SF Mono, Menlo, monospace";
+      ctx.fillText(st.val, sx, 162);
+      sx += 210;
+    }
+
+    // Plot area
+    const pL = 72;
+    const pR = W - 64;
+    const pT = 220;
+    const pB = 575;
+    const pW = pR - pL;
+    const pH = pB - pT;
+
+    const series = twr.series;
+    const allV = [0];
+    for (let i = 0; i < series.length; i++) {
+      allV.push(series[i].twrPct);
+      if (Number.isFinite(bench[i])) allV.push(bench[i]);
+    }
+    let yMin = Math.min(...allV);
+    let yMax = Math.max(...allV);
+    const sp = Math.max(4, yMax - yMin);
+    yMin -= sp * 0.1;
+    yMax += sp * 0.12;
+
+    const xOf = (i) => pL + (i / Math.max(1, series.length - 1)) * pW;
+    const yOf = (v) => pT + ((yMax - v) / (yMax - yMin)) * pH;
+
+    // Grid
+    ctx.strokeStyle = "#1E283B";
+    ctx.lineWidth = 1;
+    for (let t = 0; t <= 4; t++) {
+      const v = yMin + (t / 4) * (yMax - yMin);
+      const y = yOf(v);
+      ctx.beginPath();
+      ctx.moveTo(pL, y);
+      ctx.lineTo(pR, y);
+      ctx.stroke();
+      ctx.fillStyle = "#6F809B";
+      ctx.font = "500 13px SF Mono, Menlo, monospace";
+      ctx.textAlign = "right";
+      ctx.fillText(`${v >= 0 ? "+" : ""}${v.toFixed(0)}%`, pL - 10, y + 4);
+    }
+    ctx.textAlign = "left";
+
+    // Benchmark dashed line
+    ctx.save();
+    ctx.strokeStyle = "#38BDF8";
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    for (let i = 0; i < series.length; i++) {
+      const x = xOf(i);
+      const y = yOf(bench[i] || 0);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    // Portfolio solid line
+    ctx.strokeStyle = "#10B981";
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    for (let i = 0; i < series.length; i++) {
+      const x = xOf(i);
+      const y = yOf(series[i].twrPct);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Legend & Footer
+    ctx.fillStyle = "#10B981";
+    ctx.fillRect(56, 616, 16, 4);
+    ctx.fillStyle = "#F8FAFC";
+    ctx.font = "600 15px SF Mono, Menlo, monospace";
+    ctx.fillText(`Portfolio TWR (${fmtSignedPct(twr.totalTwrPct)})`, 80, 623);
+
+    ctx.fillStyle = "#38BDF8";
+    ctx.fillRect(340, 616, 16, 4);
+    ctx.fillStyle = "#A3B1C6";
+    ctx.fillText(`${sym} (${fmtSignedPct(benchEnd)})`, 364, 623);
+
+    ctx.fillStyle = "#6F809B";
+    ctx.font = "500 14px -apple-system, Inter, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText("100% Local · Zero Dollar Amounts Shown · Not Financial Advice", W - 56, 623);
+
+    const link = document.createElement("a");
+    link.download = `open-twr-${twr.startDate}-to-${twr.endDate}.png`;
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+  }
+
+  function downloadTemplateCsv() {
+    const blob = new Blob([Parsers.TEMPLATE_CSV + "\n"], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "open-twr-template.csv";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function handleFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      processCsvText(String(reader.result || ""), file.name);
+    };
+    reader.onerror = () => {
+      showError("Could not read file in browser.");
+    };
+    reader.readAsText(file);
+  }
+
+  function bindEvents() {
+    btnPick.addEventListener("click", (e) => {
+      e.stopPropagation();
+      csvInput.click();
+    });
+
+    dropzone.addEventListener("click", (e) => {
+      if (e.target.closest("button")) return;
+      csvInput.click();
+    });
+
+    csvInput.addEventListener("change", () => {
+      if (csvInput.files && csvInput.files[0]) {
+        handleFile(csvInput.files[0]);
+        csvInput.value = "";
+      }
+    });
+
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+
+    dropzone.addEventListener("dragleave", () => {
+      dropzone.classList.remove("dragover");
+    });
+
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
+        handleFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    const loadDemo = (e) => {
+      e.stopPropagation();
+      processCsvText(Parsers.DEMO_CSV, "Demo Portfolio (3Y Roth IRA w/ +$7k Deposits)");
+    };
+    btnDemoTop.addEventListener("click", loadDemo);
+    btnDemoHero.addEventListener("click", loadDemo);
+    btnTemplate.addEventListener("click", (e) => {
+      e.stopPropagation();
+      downloadTemplateCsv();
+    });
+    btnShareCard.addEventListener("click", exportPrivacyShareCard);
+
+    document.querySelectorAll(".bench-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".bench-pill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        state.selectedBench = btn.getAttribute("data-bench") || "SPY";
+        recomputeBenchmarkAndRender();
+      });
+    });
+  }
+
+  async function init() {
+    bindEvents();
+    await loadBenchmarks();
+  }
+
+  init();
+})();
