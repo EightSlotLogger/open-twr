@@ -79,19 +79,26 @@
 
           <!-- Shown in place of single ETF block when "All 3 ETFs" is selected -->
           <div id="score-best-block" class="score-block" style="display:none">
-            <span class="score-label">Best Matchup (Highest Edge)</span>
+            <span class="score-label">Best Matchup</span>
             <span id="gap-best-num" class="score-mid neutral">—</span>
             <span id="gap-best-desc" class="score-hint">—</span>
           </div>
 
           <div id="score-worst-block" class="score-block" style="display:none">
-            <span class="score-label">Toughest Matchup (Lowest Edge)</span>
+            <span class="score-label">Toughest Matchup</span>
             <span id="gap-worst-num" class="score-mid neutral">—</span>
             <span id="gap-worst-desc" class="score-hint">—</span>
           </div>
         </div>
 
-        <button id="btn-share-card" class="btn" type="button">Share Image (No $)</button>
+        <button
+          id="btn-share-card"
+          class="btn share-btn"
+          type="button"
+          title="Downloads a percentage-only PNG chart — your dollar amounts are never shown"
+        >
+          Save Share Card
+        </button>
       </div>
 
       <div class="controls-row">
