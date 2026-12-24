@@ -1,59 +1,45 @@
 # Open-TWR
 
-**Zero-upload, 100% browser-local Time-Weighted Return (TWR) & Benchmark (`SPY` / `QQQ` / `VTI`) Portfolio Calculator.**
+**Live App:** 👉 **[https://eightslotlogger.github.io/open-twr/](https://eightslotlogger.github.io/open-twr/)**
 
-Most retail brokerages inflate or distort your return percentage whenever you add a Roth IRA contribution, DCA deposit, or withdrawal. **Open-TWR** computes institutional-grade **Time-Weighted Return (TWR)**, **Annualized CAGR**, **Money-Weighted Return (XIRR)**, **Max Drawdown**, and **Public Market Equivalent (PME)** entirely inside your browser's local RAM — with **zero servers, zero accounts, and zero uploads**.
+**Did your portfolio actually beat `SPY`, `QQQ`, or `VTI` — after stripping out deposits and withdrawals?**
+
+Most retail brokerages distort your return percentage whenever you add a Roth IRA contribution, DCA deposit, or withdrawal, and almost none show what would have happened if you had invested those **exact same cashflows** into an index ETF on the exact same dates.
+
+**Open-TWR** runs **100% locally in your browser** (zero servers, zero accounts, zero data uploads) to compute:
+- **True Time-Weighted Return (TWR)** — deposit- and withdrawal-adjusted investing skill
+- **Same-Cashflow ETF Benchmark (PME)** — exact ending wealth comparison against `SPY`, `QQQ`, `VTI`, or **All 3 ETFs** simultaneously
+- **Annualized CAGR, Money-Weighted XIRR & Max Drawdown**
+- **1-Click Privacy Share Card (PNG)** — percentage-only chart with zero `$` dollar amounts shown
 
 ---
 
-## Privacy Guarantee (Verifiable)
+## Privacy Guarantee (No Data Upload)
 
 1. **Zero Backend**: Pure static HTML/CSS/Vanilla ES2022 JS hosted on GitHub Pages (`$0/month`).
-2. **Strict Content Security Policy**: `connect-src 'self'` prevents the browser from sending your CSV data to any third-party domain.
-3. **Verify It Yourself**: Open `index.html`, open Browser DevTools → **Network** tab, drop your CSV file, and confirm **0 outgoing requests**.
-4. **Percentage-Only Share Card**: The 1-click **Export Privacy Card (PNG)** renders only percentages (`TWR`, `CAGR`, `vs SPY`, `Max Drawdown`) — **zero `$` dollar amounts** ever appear on the exported image.
+2. **Strict Content Security Policy**: `connect-src 'self'` prevents the browser from sending your data to any third-party server.
+3. **Verify It Yourself**: Open Browser DevTools → **Network** tab, upload a CSV or enter numbers manually, and confirm **0 outgoing requests**.
 
 ---
 
-## Supported CSV Formats
+## How to Use
 
-- **Generic CSV** (recommended, works with any broker worldwide):
-  ```csv
-  date,nav,cashflow
-  2026-01-02,20000.00,0
-  2026-02-02,21100.00,0
-  2026-03-02,26500.00,5000
-  2026-04-01,27800.00,0
-  ```
-- **Fidelity**, **Charles Schwab**, **Interactive Brokers (IBKR Activity Statement)**, and **Robinhood** CSV exports (auto-detected).
+1. **Upload Broker CSV** (auto-detects **Fidelity**, **Charles Schwab**, **Interactive Brokers (IBKR) Activity Statement**, **Robinhood**, or generic 3-column CSV), **OR**
+2. **Guided Manual Input** — type 2 or more dates with your account total and any bank deposits (`+`) / withdrawals (`-`) directly in the browser.
+3. Switch between **`S&P 500 (SPY)`**, **`Nasdaq (QQQ)`**, **`Total US (VTI)`**, or **`All 3 ETFs`**, filter by **`ALL / YTD / 1Y / 3Y`** or custom dates, and export a percentage-only PNG card.
 
 ---
 
-## Financial Math
+## Automated Daily Market Data
 
-- **Time-Weighted Return (TWR)**: Chain-links sub-period returns between every external cashflow (`CF > 0` for deposits, `CF < 0` for withdrawals):
-  $$r_i = \frac{V_i - CF_i}{V_{i-1}} - 1, \qquad \text{TWR} = \prod_i (1 + r_i) - 1$$
-- **XIRR (Money-Weighted Return)**: Annualized internal rate of return across exact cashflow dates.
-- **Public Market Equivalent (PME)**: Simulates investing your exact initial NAV and exact deposit/withdrawal dates into `SPY`, `QQQ`, or `VTI` (split- and dividend-adjusted closes updated every weekday via GitHub Actions).
+Split- and dividend-adjusted closes for `SPY`, `QQQ`, and `VTI` (`2015–present`) are refreshed automatically every weekday after US market close via GitHub Actions (`.github/workflows/update-benchmarks.yml`).
 
 ---
 
-## Local Usage & Testing
+## Built By
 
-Open `index.html` directly in any modern browser (works offline via `file://` as well as `https://`).
-
-Run the automated financial math & CSV parser unit tests (macOS built-in JavaScriptCore):
-```bash
-/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc tests/test_engine_and_parsers.js
-```
-
-Refresh benchmark data (`SPY`, `QQQ`, `VTI` 2015–present):
-```bash
-python scripts/update_benchmarks.py
-```
-
----
+**[Eight-Slot Logger](https://eightslotlogger.github.io/)** — Automated personal systematic US equity log · [Threads](https://www.threads.net/@eightslotlogger) · [Bluesky](https://bsky.app/profile/eightslotlogger.bsky.social)
 
 ## License & Disclaimer
 
-MIT License — 100% free and open source. Educational tool only; not financial advice.
+MIT License — 100% free and open source. Educational tool only; pre-tax math only; not financial advice.
