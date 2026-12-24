@@ -866,14 +866,6 @@
     }
     ctx.stroke();
 
-    // Visible link watermark inside chart plot area (survives cropping)
-    ctx.save();
-    ctx.fillStyle = isLight ? "rgba(2, 132, 199, 0.28)" : "rgba(56, 189, 248, 0.3)";
-    ctx.font = "700 20px SF Mono, Menlo, monospace";
-    ctx.textAlign = "right";
-    ctx.fillText("🔗 https://eightslotlogger.github.io/open-twr/", pR - 12, pT + 30);
-    ctx.restore();
-
     ctx.fillStyle = greenCol;
     ctx.fillRect(56, 616, 16, 4);
     ctx.fillStyle = inkCol;
