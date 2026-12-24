@@ -27,8 +27,7 @@
       </div>
 
       <div class="nav-actions">
-        <button id="btn-open-guide" class="btn btn-ghost" type="button">How to get CSV</button>
-        <button id="btn-upload-top" class="btn btn-primary" type="button">Upload CSV</button>
+        <button id="btn-open-input" class="btn btn-primary" type="button">Upload CSV / Manual Input</button>
       </div>
     </div>
   </header>
@@ -69,13 +68,26 @@
             <span id="score-port-hint" class="score-hint">Deposits &amp; withdrawals removed</span>
           </div>
 
-          <div class="score-block">
+          <div id="score-bench-block" class="score-block">
             <span class="score-label">
               <span class="swatch swatch-bench"></span>
               <span id="score-bench-label">S&amp;P 500 (SPY)</span>
             </span>
             <span id="score-bench" class="score-mid">—</span>
             <span id="score-bench-hint" class="score-hint">Same date range</span>
+          </div>
+
+          <!-- Shown in place of single ETF block when "All 3 ETFs" is selected -->
+          <div id="score-best-block" class="score-block" style="display:none">
+            <span class="score-label">Best Matchup (Highest Edge)</span>
+            <span id="gap-best-num" class="score-mid neutral">—</span>
+            <span id="gap-best-desc" class="score-hint">—</span>
+          </div>
+
+          <div id="score-worst-block" class="score-block" style="display:none">
+            <span class="score-label">Toughest Matchup (Lowest Edge)</span>
+            <span id="gap-worst-num" class="score-mid neutral">—</span>
+            <span id="gap-worst-desc" class="score-hint">—</span>
           </div>
         </div>
 
@@ -87,6 +99,7 @@
           <button class="pill-btn bench-pill active-sky" data-bench="SPY" type="button">S&amp;P 500 (SPY)</button>
           <button class="pill-btn bench-pill" data-bench="QQQ" type="button">Nasdaq (QQQ)</button>
           <button class="pill-btn bench-pill" data-bench="VTI" type="button">Total US (VTI)</button>
+          <button class="pill-btn bench-pill" data-bench="ALL3" type="button">All 3 ETFs</button>
         </div>
 
         <div class="pill-group" role="group" aria-label="Timeframe">
@@ -95,6 +108,13 @@
           <button class="pill-btn range-pill" data-range="1Y" type="button">1Y</button>
           <button class="pill-btn range-pill" data-range="3Y" type="button">3Y</button>
         </div>
+      </div>
+
+      <div id="all3-legend" class="all3-legend">
+        <span class="all3-legend-item"><span class="swatch swatch-port"></span><span id="leg-all-port">Your Portfolio</span></span>
+        <span class="all3-legend-item"><span class="swatch swatch-bench"></span><span id="leg-all-spy">SPY</span></span>
+        <span class="all3-legend-item"><span class="swatch swatch-qqq"></span><span id="leg-all-qqq">QQQ</span></span>
+        <span class="all3-legend-item"><span class="swatch swatch-vti"></span><span id="leg-all-vti">VTI</span></span>
       </div>
 
       <div class="chart-wrap">
@@ -108,42 +128,48 @@
       </div>
     </section>
 
-    <!-- #3 ALL POWER STATS & CUSTOM DATES TUCKED CLEANLY OUT OF THE WAY -->
-    <details class="advanced-details">
-      <summary>
-        <span>Advanced Stats, Custom Dates &amp; Deposit Log (<span id="audit-count">0</span>)</span>
-      </summary>
-      <div class="advanced-body">
-        <div class="date-filter-row">
+    <!-- #3 ALWAYS-VISIBLE KEY STATS & CUSTOM DATES -->
+    <section class="stats-section" aria-label="Portfolio Statistics">
+      <div class="stats-header">
+        <h2 class="stats-title">Key Stats</h2>
+        <div class="date-filter-row" style="margin-bottom:0">
           <span>Custom Dates:</span>
           <input id="range-start" class="date-input" type="date" aria-label="Start Date" />
           <span class="range-sep">→</span>
           <input id="range-end" class="date-input" type="date" aria-label="End Date" />
         </div>
+      </div>
 
-        <div class="adv-grid">
-          <div class="adv-card">
-            <div class="adv-label">Yearly Pace (CAGR)</div>
-            <div id="metric-cagr" class="adv-val neutral">—</div>
-            <div class="adv-sub">Annualized TWR</div>
-          </div>
-          <div class="adv-card">
-            <div class="adv-label">Dollar-Timed (XIRR)</div>
-            <div id="metric-xirr" class="adv-val neutral">—</div>
-            <div id="metric-pme-sub" class="adv-sub">vs same-cash ETF</div>
-          </div>
-          <div class="adv-card">
-            <div class="adv-label">Worst Drop (Max DD)</div>
-            <div id="metric-dd" class="adv-val neutral">—</div>
-            <div class="adv-sub">Peak-to-trough</div>
-          </div>
-          <div class="adv-card">
-            <div class="adv-label">Raw Balance Change</div>
-            <div id="metric-raw" class="adv-val neutral">—</div>
-            <div id="metric-raw-sub" class="adv-sub">Before removing deposits</div>
-          </div>
+      <div class="adv-grid" style="margin-bottom:0">
+        <div class="adv-card">
+          <div class="adv-label">Yearly Pace (CAGR)</div>
+          <div id="metric-cagr" class="adv-val neutral">—</div>
+          <div class="adv-sub">Annualized real gain</div>
         </div>
+        <div class="adv-card">
+          <div class="adv-label">Dollar-Timed (XIRR)</div>
+          <div id="metric-xirr" class="adv-val neutral">—</div>
+          <div id="metric-pme-sub" class="adv-sub">vs same-cash ETF</div>
+        </div>
+        <div class="adv-card">
+          <div class="adv-label">Worst Drop (Max DD)</div>
+          <div id="metric-dd" class="adv-val neutral">—</div>
+          <div class="adv-sub">Peak-to-trough</div>
+        </div>
+        <div class="adv-card">
+          <div class="adv-label">Raw Balance Change</div>
+          <div id="metric-raw" class="adv-val neutral">—</div>
+          <div id="metric-raw-sub" class="adv-sub">Before removing deposits</div>
+        </div>
+      </div>
+    </section>
 
+    <!-- Collapsible Deposit & Withdrawal Log Only -->
+    <details class="advanced-details">
+      <summary>
+        <span>Deposit &amp; Withdrawal Log (<span id="audit-count">0</span>)</span>
+      </summary>
+      <div class="advanced-body">
         <div class="table-scroll">
           <table class="audit-table">
             <thead>
@@ -168,65 +194,105 @@
     </footer>
   </main>
 
-  <!-- Modal: Simple CSV Export Guide -->
+  <!-- Unified Modal: Upload Broker CSV (+ How-To Guide) OR Guided Manual Input -->
   <div id="guide-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="guide-modal-title" class="modal-title">How to Get Your CSV File</h2>
+        <h2 id="guide-modal-title" class="modal-title">Add Your Portfolio Data</h2>
         <button id="btn-close-guide" class="modal-close" type="button" aria-label="Close">×</button>
       </div>
 
-      <div class="guide-tabs" role="tablist">
-        <button class="guide-tab active" data-guide="schema" type="button">Simple 3-Column CSV</button>
-        <button class="guide-tab" data-guide="fidelity" type="button">Fidelity</button>
-        <button class="guide-tab" data-guide="schwab" type="button">Schwab</button>
-        <button class="guide-tab" data-guide="ibkr" type="button">IBKR</button>
-        <button class="guide-tab" data-guide="robinhood" type="button">Robinhood</button>
+      <div class="modal-mode-tabs" role="tablist">
+        <button class="modal-mode-btn active" data-mode="upload" type="button">Upload CSV</button>
+        <button class="modal-mode-btn" data-mode="manual" type="button">Manual Input</button>
       </div>
 
-      <div id="guide-schema" class="guide-panel active">
-        <p style="margin:0 0 10px; color:#94a3b8; font-size:13.5px;">
-          Works with any broker worldwide — just list your account total once a month (or week) and any bank deposits/withdrawals:
-        </p>
-        <pre class="schema-code">date,nav,cashflow
+      <!-- Mode 1: Upload CSV + Broker Export Steps -->
+      <div id="modal-sec-upload" class="modal-section active">
+        <div id="modal-dropzone" class="modal-dropzone">
+          <p>Drop your brokerage CSV file here — processed 100% on your device.</p>
+          <button id="btn-pick-modal" class="btn btn-primary" type="button">Choose CSV File</button>
+        </div>
+
+        <h3 class="modal-subhead">How to download CSV from your broker</h3>
+        <div class="guide-tabs" role="tablist">
+          <button class="guide-tab active" data-guide="fidelity" type="button">Fidelity</button>
+          <button class="guide-tab" data-guide="schwab" type="button">Schwab</button>
+          <button class="guide-tab" data-guide="ibkr" type="button">IBKR</button>
+          <button class="guide-tab" data-guide="robinhood" type="button">Robinhood</button>
+          <button class="guide-tab" data-guide="manual-csv" type="button">Manual Input</button>
+        </div>
+
+        <div id="guide-fidelity" class="guide-panel active">
+          <ol class="guide-steps">
+            <li>Log in to <strong>Fidelity.com</strong> → <strong>Accounts &amp; Trade → Portfolio</strong>.</li>
+            <li>Click <strong>Activity &amp; Orders → History</strong>, pick a date range, and click <strong>Download (↓)</strong>.</li>
+            <li>Drop the downloaded CSV file above (or anywhere on the page).</li>
+          </ol>
+        </div>
+
+        <div id="guide-schwab" class="guide-panel">
+          <ol class="guide-steps">
+            <li>Log in to <strong>Schwab.com</strong> → <strong>Accounts → History</strong>.</li>
+            <li>Choose your account and date range (up to 4 years).</li>
+            <li>Click <strong>Export → CSV</strong> and drop the file above.</li>
+          </ol>
+        </div>
+
+        <div id="guide-ibkr" class="guide-panel">
+          <ol class="guide-steps">
+            <li>Log in to <strong>IBKR Client Portal</strong> → <strong>Performance &amp; Reports → Statements</strong>.</li>
+            <li>Open <strong>Activity Statement</strong>, pick your period, select Format: <strong>CSV</strong>, and download.</li>
+            <li>Drop the file above — balances and deposits are read automatically.</li>
+          </ol>
+        </div>
+
+        <div id="guide-robinhood" class="guide-panel">
+          <ol class="guide-steps">
+            <li>Log in to <strong>Robinhood.com</strong> (web) → <strong>Account → Reports and Statements</strong>.</li>
+            <li>Export <strong>Account Activity</strong> (CSV) for deposit dates, or switch to the <strong>Manual Input</strong> tab above to type your monthly totals directly.</li>
+          </ol>
+        </div>
+
+        <div id="guide-manual-csv" class="guide-panel">
+          <p style="margin:0 0 10px; color:#94a3b8; font-size:13.5px;">
+            Don't have a broker CSV? You can either type numbers directly in the <strong>Manual Input</strong> tab above, or upload a simple 3-column CSV:
+          </p>
+          <pre class="schema-code">date,nav,cashflow
 2026-01-02,20000.00,0
 2026-02-02,21100.00,0
 2026-03-02,26500.00,5000
 2026-04-01,27800.00,0</pre>
-        <div class="pitfall-box">
-          <strong>Rule of thumb:</strong> Put <strong>+amount</strong> when you add money from your bank, <strong>-amount</strong> when you withdraw cash, and <strong>0</strong> for everything else (buying/selling stocks and dividends stay inside the account).
+          <div class="pitfall-box">
+            <strong>Simple rule:</strong> Put <strong>+amount</strong> for bank deposits, <strong>-amount</strong> for withdrawals, and <strong>0</strong> for everything else (buying/selling stocks and dividends stay inside the account).
+          </div>
         </div>
       </div>
 
-      <div id="guide-fidelity" class="guide-panel">
-        <ol class="guide-steps">
-          <li>Log in to <strong>Fidelity.com</strong> → <strong>Accounts &amp; Trade → Portfolio</strong>.</li>
-          <li>Click <strong>Activity &amp; Orders → History</strong>, pick a date range, and click <strong>Download (↓)</strong>.</li>
-          <li>Drop the downloaded CSV file anywhere on this page.</li>
-        </ol>
-      </div>
+      <!-- Mode 2: Interactive Guided Manual Input Form -->
+      <div id="modal-sec-manual" class="modal-section">
+        <p style="margin:0 0 12px; color:#94a3b8; font-size:13.5px;">
+          Enter at least 2 dates with your account total. Put <strong>+amount</strong> if you added cash from your bank on that date, <strong>-amount</strong> if you withdrew cash, or leave <strong>0</strong>.
+        </p>
 
-      <div id="guide-schwab" class="guide-panel">
-        <ol class="guide-steps">
-          <li>Log in to <strong>Schwab.com</strong> → <strong>Accounts → History</strong>.</li>
-          <li>Choose your account and date range (up to 4 years).</li>
-          <li>Click <strong>Export → CSV</strong> and drop the file anywhere on this page.</li>
-        </ol>
-      </div>
+        <table class="manual-table">
+          <thead>
+            <tr>
+              <th style="width:34%">Date</th>
+              <th style="width:32%">Account Total ($)</th>
+              <th style="width:26%">Deposit / Withdrawal ($)</th>
+              <th style="width:8%"></th>
+            </tr>
+          </thead>
+          <tbody id="manual-rows-body"></tbody>
+        </table>
 
-      <div id="guide-ibkr" class="guide-panel">
-        <ol class="guide-steps">
-          <li>Log in to <strong>IBKR Client Portal</strong> → <strong>Performance &amp; Reports → Statements</strong>.</li>
-          <li>Open <strong>Activity Statement</strong>, pick your period, select Format: <strong>CSV</strong>, and download.</li>
-          <li>Drop the file anywhere on this page — balances and deposits are read automatically.</li>
-        </ol>
-      </div>
+        <div id="manual-err" class="manual-err"></div>
 
-      <div id="guide-robinhood" class="guide-panel">
-        <ol class="guide-steps">
-          <li>Log in to <strong>Robinhood.com</strong> → <strong>Account → Reports and Statements</strong>.</li>
-          <li>Export <strong>Account Activity</strong> (CSV) for your deposit dates, and pair with your monthly statement balances in the <strong>Simple 3-Column CSV</strong> template.</li>
-        </ol>
+        <div class="manual-actions">
+          <button id="btn-add-row" class="btn btn-ghost" type="button">+ Add Row</button>
+          <button id="btn-run-manual" class="btn btn-primary" type="button">Calculate My Return</button>
+        </div>
       </div>
     </div>
   </div>

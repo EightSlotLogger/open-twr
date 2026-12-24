@@ -256,6 +256,23 @@
     };
   }
 
+  /**
+   * Given an array of [{ symbol, label, edgePct, benchReturnPct }], find the highest (best relative)
+   * and lowest (toughest/worst relative) benchmark comparison on a single signed number line
+   * (Your Portfolio minus Benchmark). Preserves exact monotonic meaning across all-winning,
+   * mixed, and all-losing scenarios without abs() sign inversions.
+   */
+  function computeMultiBenchExtremes(items) {
+    const valid = (items || []).filter((x) => x && Number.isFinite(x.edgePct));
+    if (valid.length === 0) return { best: null, worst: null, ranked: [] };
+    const ranked = valid.slice().sort((a, b) => b.edgePct - a.edgePct);
+    return {
+      best: ranked[0],
+      worst: ranked[ranked.length - 1],
+      ranked,
+    };
+  }
+
   const OpenTwrEngine = {
     computeTwrSeries,
     computeXirrPct,
@@ -263,6 +280,7 @@
     computePmeSummary,
     lookupPriceOnOrBefore,
     sliceDataByDateRange,
+    computeMultiBenchExtremes,
   };
 
   if (typeof module !== "undefined" && module.exports) {

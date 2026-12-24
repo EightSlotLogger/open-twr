@@ -9,10 +9,16 @@
   const Engine = window.OpenTwrEngine;
   const Parsers = window.OpenTwrParsers;
 
+  const BENCH_SYMBOLS = ["SPY", "QQQ", "VTI"];
   const BENCH_NAMES = {
     SPY: "S&P 500 (SPY)",
     QQQ: "Nasdaq (QQQ)",
     VTI: "Total US (VTI)",
+  };
+  const BENCH_COLORS = {
+    SPY: "#38BDF8",
+    QQQ: "#A78BFA",
+    VTI: "#F59E0B",
   };
 
   const state = {
@@ -30,16 +36,24 @@
     xirrPct: null,
     benchSeries: [],
     pme: null,
+    allBenchSeries: {},
+    allPme: {},
+    all3Extremes: null,
     sourceLabel: "",
   };
 
   // DOM Elements
   const dropOverlay = document.getElementById("drop-overlay");
   const csvInput = document.getElementById("csv-input");
-  const btnUploadTop = document.getElementById("btn-upload-top");
-  const btnOpenGuide = document.getElementById("btn-open-guide");
+  const btnOpenInput = document.getElementById("btn-open-input");
+  const btnPickModal = document.getElementById("btn-pick-modal");
+  const modalDropzone = document.getElementById("modal-dropzone");
   const btnCloseGuide = document.getElementById("btn-close-guide");
   const guideModal = document.getElementById("guide-modal");
+  const manualRowsBody = document.getElementById("manual-rows-body");
+  const manualErr = document.getElementById("manual-err");
+  const btnAddRow = document.getElementById("btn-add-row");
+  const btnRunManual = document.getElementById("btn-run-manual");
   const btnTemplate = document.getElementById("btn-template");
   const btnResetDemo = document.getElementById("btn-reset-demo");
   const btnShareCard = document.getElementById("btn-share-card");
@@ -53,8 +67,20 @@
   const elVerdictBanner = document.getElementById("verdict-banner");
   const elScorePort = document.getElementById("score-port");
   const elScorePortHint = document.getElementById("score-port-hint");
+  const elScoreBenchBlock = document.getElementById("score-bench-block");
+  const elScoreBestBlock = document.getElementById("score-best-block");
+  const elScoreWorstBlock = document.getElementById("score-worst-block");
   const elScoreBenchLabel = document.getElementById("score-bench-label");
   const elScoreBench = document.getElementById("score-bench");
+  const elGapBestDesc = document.getElementById("gap-best-desc");
+  const elGapBestNum = document.getElementById("gap-best-num");
+  const elGapWorstDesc = document.getElementById("gap-worst-desc");
+  const elGapWorstNum = document.getElementById("gap-worst-num");
+  const elAll3Legend = document.getElementById("all3-legend");
+  const elLegAllPort = document.getElementById("leg-all-port");
+  const elLegAllSpy = document.getElementById("leg-all-spy");
+  const elLegAllQqq = document.getElementById("leg-all-qqq");
+  const elLegAllVti = document.getElementById("leg-all-vti");
   const elChartPeriod = document.getElementById("chart-period");
 
   const elRangeStart = document.getElementById("range-start");
@@ -257,24 +283,46 @@
 
   function recomputeBenchmarkAndRender() {
     if (!state.twr) return;
-    const sym = state.selectedBench;
     const dates = state.twr.series.map((p) => p.date);
     const benchDates = state.benchmarks ? state.benchmarks.dates : [];
-    const benchCloses =
-      state.benchmarks && state.benchmarks.closes ? state.benchmarks.closes[sym] : [];
-
-    state.benchSeries = Engine.alignBenchmarkSeries(dates, benchDates, benchCloses);
     const firstPt = state.twr.series[0];
     const lastPt = state.twr.series[state.twr.series.length - 1];
-    state.pme = Engine.computePmeSummary(
-      firstPt.date,
-      firstPt.nav,
-      state.activeCashflows,
-      lastPt.date,
-      benchDates,
-      benchCloses,
-      lastPt.nav
-    );
+
+    state.allBenchSeries = {};
+    state.allPme = {};
+    const items = [];
+
+    for (const s of BENCH_SYMBOLS) {
+      const closes = state.benchmarks && state.benchmarks.closes ? state.benchmarks.closes[s] : [];
+      const aligned = Engine.alignBenchmarkSeries(dates, benchDates, closes);
+      const pme = Engine.computePmeSummary(
+        firstPt.date,
+        firstPt.nav,
+        state.activeCashflows,
+        lastPt.date,
+        benchDates,
+        closes,
+        lastPt.nav
+      );
+      state.allBenchSeries[s] = aligned;
+      state.allPme[s] = pme;
+      const bEnd = aligned.length > 0 ? aligned[aligned.length - 1] : 0;
+      const edgePct =
+        pme && Number.isFinite(pme.wealthEdgePct)
+          ? pme.wealthEdgePct
+          : state.twr.totalTwrPct - bEnd;
+      items.push({
+        symbol: s,
+        label: BENCH_NAMES[s],
+        edgePct,
+        benchReturnPct: bEnd,
+      });
+    }
+
+    state.all3Extremes = Engine.computeMultiBenchExtremes(items);
+    const activeSym = state.selectedBench === "ALL3" ? "SPY" : state.selectedBench;
+    state.benchSeries = state.allBenchSeries[activeSym] || [];
+    state.pme = state.allPme[activeSym] || null;
 
     renderView();
     renderChart();
@@ -283,7 +331,8 @@
 
   function renderView() {
     const twr = state.twr;
-    const sym = state.selectedBench;
+    const isAll3 = state.selectedBench === "ALL3";
+    const sym = isAll3 ? "SPY" : state.selectedBench;
     const benchLabel = BENCH_NAMES[sym] || sym;
     const benchEnd =
       state.benchSeries.length > 0 ? state.benchSeries[state.benchSeries.length - 1] : 0;
@@ -294,23 +343,69 @@
     const netFlow = state.activeCashflows.reduce((acc, f) => acc + f.amount, 0);
 
     // 1. Plain-English Question + Instant Verdict
-    elHeroQuestion.textContent = `Did Your Portfolio Beat ${benchLabel}?`;
-
-    const edge =
-      state.pme && Number.isFinite(state.pme.wealthEdgePct)
-        ? state.pme.wealthEdgePct
-        : twr.totalTwrPct - benchEnd;
-
     elVerdictBanner.classList.remove("win", "lose");
-    if (edge >= 0) {
-      elVerdictBanner.classList.add("win");
-      elVerdictBanner.innerHTML = `✅ <span>Yes — you ended up <strong>${fmtSignedPct(edge, 1)}</strong> ahead of putting the same deposits into ${sym}</span>`;
+
+    if (isAll3 && state.all3Extremes && state.all3Extremes.best) {
+      const { best, worst, ranked } = state.all3Extremes;
+      const beatCount = ranked.filter((x) => x.edgePct >= 0).length;
+      elHeroQuestion.textContent = "Did Your Portfolio Beat SPY, QQQ & VTI?";
+
+      if (beatCount === ranked.length) {
+        elVerdictBanner.classList.add("win");
+        elVerdictBanner.innerHTML = `✅ <span>Yes — you beat all 3 ETFs with the same deposits (SPY, QQQ &amp; VTI)</span>`;
+      } else if (beatCount > 0) {
+        elVerdictBanner.innerHTML = `⚖️ <span>Mixed — you beat <strong>${beatCount} of 3</strong> ETFs with the same deposits</span>`;
+      } else {
+        elVerdictBanner.classList.add("lose");
+        elVerdictBanner.innerHTML = `❌ <span>No — all 3 ETFs finished ahead with the same deposits</span>`;
+      }
+
+      // Show Best & Toughest Matchup directly in the top score row (matching single-ETF layout)
+      elScoreBenchBlock.style.display = "none";
+      elScoreBestBlock.style.display = "flex";
+      elScoreWorstBlock.style.display = "flex";
+      elAll3Legend.classList.add("visible");
+
+      elGapBestNum.textContent = fmtSignedPct(best.edgePct, 1);
+      setValueClass(elGapBestNum, best.edgePct);
+      elGapBestDesc.textContent =
+        best.edgePct >= 0
+          ? `Biggest lead vs ${best.label}`
+          : `Closest to ${best.label}`;
+
+      elGapWorstNum.textContent = fmtSignedPct(worst.edgePct, 1);
+      setValueClass(elGapWorstNum, worst.edgePct);
+      elGapWorstDesc.textContent =
+        worst.edgePct >= 0
+          ? `Smallest lead vs ${worst.label}`
+          : `Farthest behind ${worst.label}`;
+
+      elLegAllPort.textContent = `Your Portfolio (${fmtSignedPct(twr.totalTwrPct, 1)})`;
+      elLegAllSpy.textContent = `SPY (${fmtSignedPct(state.allBenchSeries.SPY[state.allBenchSeries.SPY.length - 1], 1)})`;
+      elLegAllQqq.textContent = `QQQ (${fmtSignedPct(state.allBenchSeries.QQQ[state.allBenchSeries.QQQ.length - 1], 1)})`;
+      elLegAllVti.textContent = `VTI (${fmtSignedPct(state.allBenchSeries.VTI[state.allBenchSeries.VTI.length - 1], 1)})`;
     } else {
-      elVerdictBanner.classList.add("lose");
-      elVerdictBanner.innerHTML = `❌ <span>No — putting the same deposits into ${sym} would have ended <strong>+${Math.abs(edge).toFixed(1)}%</strong> higher</span>`;
+      elScoreBenchBlock.style.display = "flex";
+      elScoreBestBlock.style.display = "none";
+      elScoreWorstBlock.style.display = "none";
+      elAll3Legend.classList.remove("visible");
+
+      elHeroQuestion.textContent = `Did Your Portfolio Beat ${benchLabel}?`;
+      const edge =
+        state.pme && Number.isFinite(state.pme.wealthEdgePct)
+          ? state.pme.wealthEdgePct
+          : twr.totalTwrPct - benchEnd;
+
+      if (edge >= 0) {
+        elVerdictBanner.classList.add("win");
+        elVerdictBanner.innerHTML = `✅ <span>Yes — you ended up <strong>${fmtSignedPct(edge, 1)}</strong> ahead of putting the same deposits into ${sym}</span>`;
+      } else {
+        elVerdictBanner.classList.add("lose");
+        elVerdictBanner.innerHTML = `❌ <span>No — putting the same deposits into ${sym} would have ended <strong>+${Math.abs(edge).toFixed(1)}%</strong> higher</span>`;
+      }
     }
 
-    // 2. Main Card Scores (Clean, Zero Jargon)
+    // 2. Main Card Scores
     elScorePort.textContent = fmtSignedPct(twr.totalTwrPct, 1);
     setValueClass(elScorePort, twr.totalTwrPct);
 
@@ -324,7 +419,7 @@
     elScoreBench.textContent = fmtSignedPct(benchEnd, 1);
     elChartPeriod.textContent = `${twr.startDate} → ${twr.endDate}  ·  ${twr.series.length} snapshots`;
 
-    // 3. Collapsed Advanced Stats
+    // 3. Always-Visible Key Stats
     elMetricCagr.textContent = fmtSignedPct(twr.cagrPct, 2);
     setValueClass(elMetricCagr, twr.cagrPct);
 
@@ -350,8 +445,8 @@
 
   function renderChart() {
     const series = state.twr.series;
-    const bench = state.benchSeries;
-    const sym = state.selectedBench;
+    const isAll3 = state.selectedBench === "ALL3";
+    const activeSyms = isAll3 ? BENCH_SYMBOLS : [state.selectedBench];
 
     const W = 900;
     const H = 300;
@@ -365,7 +460,10 @@
     const allVals = [0];
     for (let i = 0; i < series.length; i++) {
       allVals.push(series[i].twrPct);
-      if (Number.isFinite(bench[i])) allVals.push(bench[i]);
+      for (const s of activeSyms) {
+        const arr = state.allBenchSeries[s] || [];
+        if (Number.isFinite(arr[i])) allVals.push(arr[i]);
+      }
     }
     let yMin = Math.min(...allVals);
     let yMax = Math.max(...allVals);
@@ -400,11 +498,17 @@
     }
 
     const portPts = series.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.twrPct).toFixed(1)}`);
-    const benchPts = series.map((_, i) => `${xOf(i).toFixed(1)},${yOf(bench[i] || 0).toFixed(1)}`);
     const portLine = `M ${portPts.join(" L ")}`;
-    const benchLine = `M ${benchPts.join(" L ")}`;
     const areaBaseY = Math.min(H - padB, Math.max(padT, yZero));
     const portArea = `${portLine} L ${xOf(series.length - 1).toFixed(1)},${areaBaseY.toFixed(1)} L ${xOf(0).toFixed(1)},${areaBaseY.toFixed(1)} Z`;
+
+    let benchPathsSvg = "";
+    for (const s of activeSyms) {
+      const arr = state.allBenchSeries[s] || [];
+      const pts = series.map((_, i) => `${xOf(i).toFixed(1)},${yOf(arr[i] || 0).toFixed(1)}`);
+      const color = BENCH_COLORS[s] || "#38BDF8";
+      benchPathsSvg += `<path d="M ${pts.join(" L ")}" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="5 4" opacity="0.9" />`;
+    }
 
     let cfMarkers = "";
     for (let i = 1; i < series.length; i++) {
@@ -416,6 +520,13 @@
       }
     }
 
+    const hoverBenchDots = activeSyms
+      .map(
+        (s) =>
+          `<circle id="hover-dot-${s}" cx="0" cy="0" r="4.5" fill="${BENCH_COLORS[s]}" stroke="#080B10" stroke-width="2" opacity="0" />`
+      )
+      .join("");
+
     elChartSvg.setAttribute("viewBox", `0 0 ${W} ${H}`);
     elChartSvg.innerHTML = `
       <defs>
@@ -426,19 +537,18 @@
       </defs>
       ${gridSvg}
       <path d="${portArea}" fill="url(#portGrad)" />
-      <path d="${benchLine}" fill="none" stroke="#38BDF8" stroke-width="2" stroke-dasharray="5 4" opacity="0.9" />
+      ${benchPathsSvg}
       <path d="${portLine}" fill="none" stroke="#10B981" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
       ${cfMarkers}
       <line id="hover-line" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="#94A3B8" stroke-width="1" stroke-dasharray="3 3" opacity="0" />
       <circle id="hover-dot-port" cx="0" cy="0" r="5" fill="#10B981" stroke="#080B10" stroke-width="2" opacity="0" />
-      <circle id="hover-dot-bench" cx="0" cy="0" r="4.5" fill="#38BDF8" stroke="#080B10" stroke-width="2" opacity="0" />
+      ${hoverBenchDots}
       <rect id="hover-capture" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair" />
     `;
 
     const capture = document.getElementById("hover-capture");
     const hLine = document.getElementById("hover-line");
     const hDotP = document.getElementById("hover-dot-port");
-    const hDotB = document.getElementById("hover-dot-bench");
 
     function onMove(ev) {
       const rect = elChartSvg.getBoundingClientRect();
@@ -448,10 +558,8 @@
       const idx = Math.max(0, Math.min(series.length - 1, Math.round(frac * (series.length - 1))));
 
       const pt = series[idx];
-      const bVal = bench[idx] || 0;
       const cx = xOf(idx);
       const cyP = yOf(pt.twrPct);
-      const cyB = yOf(bVal);
 
       hLine.setAttribute("x1", cx.toFixed(1));
       hLine.setAttribute("x2", cx.toFixed(1));
@@ -459,9 +567,24 @@
       hDotP.setAttribute("cx", cx.toFixed(1));
       hDotP.setAttribute("cy", cyP.toFixed(1));
       hDotP.setAttribute("opacity", "1");
-      hDotB.setAttribute("cx", cx.toFixed(1));
-      hDotB.setAttribute("cy", cyB.toFixed(1));
-      hDotB.setAttribute("opacity", "1");
+
+      let benchRowsHtml = "";
+      for (const s of activeSyms) {
+        const arr = state.allBenchSeries[s] || [];
+        const bVal = arr[idx] || 0;
+        const dotEl = document.getElementById(`hover-dot-${s}`);
+        if (dotEl) {
+          dotEl.setAttribute("cx", cx.toFixed(1));
+          dotEl.setAttribute("cy", yOf(bVal).toFixed(1));
+          dotEl.setAttribute("opacity", "1");
+        }
+        benchRowsHtml += `<div class="tt-row"><span style="color:${BENCH_COLORS[s]}">${s}</span><span>${fmtSignedPct(bVal, 1)}</span></div>`;
+      }
+
+      if (!isAll3) {
+        const bVal = (state.allBenchSeries[activeSyms[0]] || [])[idx] || 0;
+        benchRowsHtml += `<div class="tt-row"><span style="color:#94A3B8">Difference</span><span>${fmtSignedPct(pt.twrPct - bVal, 1)}</span></div>`;
+      }
 
       const cfLine =
         Math.abs(pt.cf) > 1e-9
@@ -470,8 +593,7 @@
       elChartTooltip.innerHTML = `
         <div class="tt-date">${pt.date}</div>
         <div class="tt-row"><span style="color:#10B981">Your Portfolio</span><span>${fmtSignedPct(pt.twrPct, 1)}</span></div>
-        <div class="tt-row"><span style="color:#38BDF8">${sym}</span><span>${fmtSignedPct(bVal, 1)}</span></div>
-        <div class="tt-row"><span style="color:#94A3B8">Difference</span><span>${fmtSignedPct(pt.twrPct - bVal, 1)}</span></div>
+        ${benchRowsHtml}
         ${cfLine}
       `;
       elChartTooltip.classList.add("show");
@@ -485,7 +607,10 @@
     function onLeave() {
       hLine.setAttribute("opacity", "0");
       hDotP.setAttribute("opacity", "0");
-      hDotB.setAttribute("opacity", "0");
+      for (const s of activeSyms) {
+        const dotEl = document.getElementById(`hover-dot-${s}`);
+        if (dotEl) dotEl.setAttribute("opacity", "0");
+      }
       elChartTooltip.classList.remove("show");
     }
 
@@ -522,8 +647,10 @@
   function exportPrivacyShareCard() {
     if (!state.twr) return;
     const twr = state.twr;
+    const isAll3 = state.selectedBench === "ALL3";
+    const activeSyms = isAll3 ? BENCH_SYMBOLS : [state.selectedBench];
+    const sym = isAll3 ? "SPY" : state.selectedBench;
     const bench = state.benchSeries;
-    const sym = state.selectedBench;
     const benchEnd = bench.length > 0 ? bench[bench.length - 1] : 0;
     const pmeEdge =
       state.pme && Number.isFinite(state.pme.wealthEdgePct)
@@ -548,7 +675,11 @@
     ctx.fillRect(56, 56, 10, 28);
     ctx.fillStyle = "#F8FAFC";
     ctx.font = "700 22px -apple-system, Inter, sans-serif";
-    ctx.fillText(`OPEN-TWR  ·  YOUR REAL GAIN VS ${sym}`, 78, 78);
+    ctx.fillText(
+      isAll3 ? "OPEN-TWR  ·  YOUR REAL GAIN VS SPY / QQQ / VTI" : `OPEN-TWR  ·  YOUR REAL GAIN VS ${sym}`,
+      78,
+      78
+    );
 
     ctx.fillStyle = "#64748B";
     ctx.font = "600 16px SF Mono, Menlo, monospace";
@@ -560,11 +691,21 @@
     ctx.font = "800 68px SF Mono, Menlo, monospace";
     ctx.fillText(fmtSignedPct(twr.totalTwrPct, 1), 56, 168);
 
-    const stats = [
-      { label: `VS SAME DEPOSITS IN ${sym}`, val: fmtSignedPct(pmeEdge, 1), col: pmeEdge >= 0 ? "#10B981" : "#F43F5E" },
-      { label: "YEARLY PACE (CAGR)", val: fmtSignedPct(twr.cagrPct, 1), col: "#F8FAFC" },
-      { label: "WORST DROP", val: fmtSignedPct(twr.maxDrawdownPct, 1), col: "#F43F5E" },
-    ];
+    let stats;
+    if (isAll3 && state.all3Extremes && state.all3Extremes.best) {
+      const { best, worst } = state.all3Extremes;
+      stats = [
+        { label: `BEST VS ${best.symbol}`, val: fmtSignedPct(best.edgePct, 1), col: best.edgePct >= 0 ? "#10B981" : "#F43F5E" },
+        { label: `TOUGHEST VS ${worst.symbol}`, val: fmtSignedPct(worst.edgePct, 1), col: worst.edgePct >= 0 ? "#10B981" : "#F43F5E" },
+        { label: "WORST DROP", val: fmtSignedPct(twr.maxDrawdownPct, 1), col: "#F43F5E" },
+      ];
+    } else {
+      stats = [
+        { label: `VS SAME DEPOSITS IN ${sym}`, val: fmtSignedPct(pmeEdge, 1), col: pmeEdge >= 0 ? "#10B981" : "#F43F5E" },
+        { label: "YEARLY PACE (CAGR)", val: fmtSignedPct(twr.cagrPct, 1), col: "#F8FAFC" },
+        { label: "WORST DROP", val: fmtSignedPct(twr.maxDrawdownPct, 1), col: "#F43F5E" },
+      ];
+    }
     let sx = 500;
     for (const st of stats) {
       ctx.fillStyle = "#64748B";
@@ -587,7 +728,10 @@
     const allV = [0];
     for (let i = 0; i < series.length; i++) {
       allV.push(series[i].twrPct);
-      if (Number.isFinite(bench[i])) allV.push(bench[i]);
+      for (const s of activeSyms) {
+        const arr = state.allBenchSeries[s] || [];
+        if (Number.isFinite(arr[i])) allV.push(arr[i]);
+      }
     }
     let yMin = Math.min(...allV);
     let yMax = Math.max(...allV);
@@ -614,19 +758,22 @@
     }
     ctx.textAlign = "left";
 
-    ctx.save();
-    ctx.strokeStyle = "#38BDF8";
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([8, 6]);
-    ctx.beginPath();
-    for (let i = 0; i < series.length; i++) {
-      const x = xOf(i);
-      const y = yOf(bench[i] || 0);
-      if (i === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
+    for (const s of activeSyms) {
+      const arr = state.allBenchSeries[s] || [];
+      ctx.save();
+      ctx.strokeStyle = BENCH_COLORS[s] || "#38BDF8";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      for (let i = 0; i < series.length; i++) {
+        const x = xOf(i);
+        const y = yOf(arr[i] || 0);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
     }
-    ctx.stroke();
-    ctx.restore();
 
     ctx.strokeStyle = "#10B981";
     ctx.lineWidth = 3.5;
@@ -642,18 +789,24 @@
     ctx.fillStyle = "#10B981";
     ctx.fillRect(56, 616, 16, 4);
     ctx.fillStyle = "#F8FAFC";
-    ctx.font = "600 15px SF Mono, Menlo, monospace";
-    ctx.fillText(`Your Portfolio (${fmtSignedPct(twr.totalTwrPct, 1)})`, 80, 623);
+    ctx.font = "600 14px SF Mono, Menlo, monospace";
+    ctx.fillText(`Portfolio (${fmtSignedPct(twr.totalTwrPct, 1)})`, 78, 623);
 
-    ctx.fillStyle = "#38BDF8";
-    ctx.fillRect(340, 616, 16, 4);
-    ctx.fillStyle = "#94A3B8";
-    ctx.fillText(`${sym} (${fmtSignedPct(benchEnd, 1)})`, 364, 623);
+    let lx = 290;
+    for (const s of activeSyms) {
+      const arr = state.allBenchSeries[s] || [];
+      const bVal = arr.length > 0 ? arr[arr.length - 1] : 0;
+      ctx.fillStyle = BENCH_COLORS[s] || "#38BDF8";
+      ctx.fillRect(lx, 616, 14, 4);
+      ctx.fillStyle = "#94A3B8";
+      ctx.fillText(`${s} (${fmtSignedPct(bVal, 1)})`, lx + 20, 623);
+      lx += 155;
+    }
 
     ctx.fillStyle = "#64748B";
-    ctx.font = "500 14px -apple-system, Inter, sans-serif";
+    ctx.font = "500 13.5px -apple-system, Inter, sans-serif";
     ctx.textAlign = "right";
-    ctx.fillText("No Dollar Amounts Shown · Calculated Locally · Not Financial Advice", W - 56, 623);
+    ctx.fillText("No Dollar Amounts Shown · Calculated Locally", W - 56, 623);
 
     const link = document.createElement("a");
     link.download = `open-twr-${twr.startDate}-to-${twr.endDate}.png`;
@@ -675,6 +828,7 @@
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
+      guideModal.classList.remove("open");
       processCsvText(String(reader.result || ""), file.name, false);
     };
     reader.onerror = () => {
@@ -683,8 +837,94 @@
     reader.readAsText(file);
   }
 
+  function addManualRow(dateVal = "", navVal = "", cfVal = "0") {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td><input class="manual-input m-date" type="date" value="${dateVal}" /></td>
+      <td><input class="manual-input m-nav" type="number" step="any" min="0" placeholder="25000" value="${navVal}" /></td>
+      <td><input class="manual-input m-cf" type="number" step="any" placeholder="0" value="${cfVal}" /></td>
+      <td><button class="row-del-btn" type="button" title="Remove row">×</button></td>
+    `;
+    tr.querySelector(".row-del-btn").addEventListener("click", () => {
+      if (manualRowsBody.children.length > 2) {
+        tr.remove();
+      }
+    });
+    manualRowsBody.appendChild(tr);
+  }
+
+  function seedManualRows() {
+    manualRowsBody.innerHTML = "";
+    addManualRow("2026-01-02", "20000", "0");
+    addManualRow("2026-06-01", "26500", "5000");
+    addManualRow("2026-12-18", "29200", "0");
+  }
+
+  function submitManualInput() {
+    manualErr.textContent = "";
+    const rows = Array.from(manualRowsBody.querySelectorAll("tr"));
+    const lines = ["date,nav,cashflow"];
+    let validCount = 0;
+
+    for (const tr of rows) {
+      const d = (tr.querySelector(".m-date").value || "").trim();
+      const nav = Number(tr.querySelector(".m-nav").value);
+      const cfRaw = tr.querySelector(".m-cf").value;
+      const cf = cfRaw === "" ? 0 : Number(cfRaw);
+      if (!d && !tr.querySelector(".m-nav").value) continue;
+      if (!d || !Number.isFinite(nav) || nav <= 0 || !Number.isFinite(cf)) {
+        manualErr.textContent = "Please fill a valid date and positive Account Total ($) on every row.";
+        return;
+      }
+      lines.push(`${d},${nav},${cf}`);
+      validCount++;
+    }
+
+    if (validCount < 2) {
+      manualErr.textContent = "Please enter at least 2 dates to calculate your return.";
+      return;
+    }
+
+    guideModal.classList.remove("open");
+    processCsvText(lines.join("\n"), "Manual Entry", false);
+  }
+
   function bindEvents() {
-    btnUploadTop.addEventListener("click", () => csvInput.click());
+    const openModal = (mode = "upload") => {
+      guideModal.classList.add("open");
+      document.querySelectorAll(".modal-mode-btn").forEach((b) => {
+        b.classList.toggle("active", b.getAttribute("data-mode") === mode);
+      });
+      document.querySelectorAll(".modal-section").forEach((s) => {
+        s.classList.toggle("active", s.id === `modal-sec-${mode}`);
+      });
+    };
+    const closeModal = () => guideModal.classList.remove("open");
+
+    btnOpenInput.addEventListener("click", () => openModal("upload"));
+    btnCloseGuide.addEventListener("click", closeModal);
+    guideModal.addEventListener("click", (e) => {
+      if (e.target === guideModal) closeModal();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeModal();
+    });
+
+    document.querySelectorAll(".modal-mode-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openModal(btn.getAttribute("data-mode") || "upload");
+      });
+    });
+
+    btnPickModal.addEventListener("click", (e) => {
+      e.stopPropagation();
+      csvInput.click();
+    });
+    modalDropzone.addEventListener("click", () => csvInput.click());
+
+    btnAddRow.addEventListener("click", () => addManualRow("", "", "0"));
+    btnRunManual.addEventListener("click", submitManualInput);
+
     btnTemplate.addEventListener("click", downloadTemplateCsv);
     btnShareCard.addEventListener("click", exportPrivacyShareCard);
     btnResetDemo.addEventListener("click", () => {
@@ -750,18 +990,6 @@
     elRangeStart.addEventListener("change", onCustomDateChange);
     elRangeEnd.addEventListener("change", onCustomDateChange);
 
-    // Guide Modal
-    const openModal = () => guideModal.classList.add("open");
-    const closeModal = () => guideModal.classList.remove("open");
-    btnOpenGuide.addEventListener("click", openModal);
-    btnCloseGuide.addEventListener("click", closeModal);
-    guideModal.addEventListener("click", (e) => {
-      if (e.target === guideModal) closeModal();
-    });
-    window.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") closeModal();
-    });
-
     document.querySelectorAll(".guide-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
         const target = tab.getAttribute("data-guide");
@@ -775,6 +1003,7 @@
   }
 
   async function init() {
+    seedManualRows();
     bindEvents();
     await loadBenchmarks();
     processCsvText(Parsers.DEMO_CSV, "3-Year Sample", true);

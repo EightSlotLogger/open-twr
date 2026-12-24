@@ -206,6 +206,32 @@ test("Date range slicing: YTD re-anchors start to 0% and excludes prior cashflow
   assert(typeof tooShort.error === "string", "returns friendly error for <2 points");
 });
 
+test("Multi-ETF extremes: monotonic meaning across all-winning, mixed, and all-losing", () => {
+  // All winning
+  const win = Engine.computeMultiBenchExtremes([
+    { symbol: "SPY", edgePct: 28.0 },
+    { symbol: "QQQ", edgePct: 14.0 },
+    { symbol: "VTI", edgePct: 32.0 },
+  ]);
+  assert(win.best.symbol === "VTI" && win.worst.symbol === "QQQ", "all-winning: VTI best, QQQ closest");
+
+  // Mixed (some positive, some negative)
+  const mixed = Engine.computeMultiBenchExtremes([
+    { symbol: "SPY", edgePct: 4.0 },
+    { symbol: "QQQ", edgePct: -12.0 },
+    { symbol: "VTI", edgePct: 8.0 },
+  ]);
+  assert(mixed.best.symbol === "VTI" && mixed.worst.symbol === "QQQ", "mixed: VTI best (+8), QQQ worst (-12)");
+
+  // All losing (negative edges)
+  const lose = Engine.computeMultiBenchExtremes([
+    { symbol: "SPY", edgePct: -8.0 },
+    { symbol: "QQQ", edgePct: -22.0 },
+    { symbol: "VTI", edgePct: -5.0 },
+  ]);
+  assert(lose.best.symbol === "VTI" && lose.worst.symbol === "QQQ", "all-losing: VTI closest (-5), QQQ farthest (-22)");
+});
+
 test("Parsers: malformed CSV throws clear error", () => {
   let threw = false;
   try {
