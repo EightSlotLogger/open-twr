@@ -23,7 +23,7 @@
 
   const state = {
     benchmarks: null,
-    selectedBench: "ALL3",
+    selectedBench: "SPY",
     isDemo: true,
     parsed: null,
     activeCashflows: [],
