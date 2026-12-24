@@ -866,6 +866,14 @@
     }
     ctx.stroke();
 
+    // Subtle watermark inside chart plot area (survives cropping)
+    ctx.save();
+    ctx.fillStyle = isLight ? "rgba(15, 23, 42, 0.08)" : "rgba(248, 250, 252, 0.09)";
+    ctx.font = "700 22px SF Mono, Menlo, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText("eightslotlogger.github.io/open-twr", pR - 12, pT + 30);
+    ctx.restore();
+
     ctx.fillStyle = greenCol;
     ctx.fillRect(56, 616, 16, 4);
     ctx.fillStyle = inkCol;
@@ -884,9 +892,9 @@
     }
 
     ctx.fillStyle = dimCol;
-    ctx.font = "500 13.5px -apple-system, Inter, sans-serif";
+    ctx.font = "600 13.5px SF Mono, Menlo, monospace";
     ctx.textAlign = "right";
-    ctx.fillText("No Dollar Amounts Shown · Calculated Locally", W - 56, 623);
+    ctx.fillText("eightslotlogger.github.io/open-twr  ·  No $ Shown", W - 56, 623);
 
     const link = document.createElement("a");
     link.download = `open-twr-${twr.startDate}-to-${twr.endDate}.png`;
