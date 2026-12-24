@@ -325,6 +325,48 @@ a:hover {
   flex-wrap: wrap;
 }
 
+.twr-explainer {
+  margin-top: 12px;
+  padding: 10px 16px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.06);
+  border: 1px solid rgba(56, 189, 248, 0.22);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.twr-explainer-tag {
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: var(--sky-soft);
+  color: var(--sky);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.twr-explainer strong {
+  color: var(--ink);
+}
+
+.twr-explainer .bad {
+  color: var(--rose);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
+.twr-explainer .good {
+  color: var(--emerald);
+  font-family: var(--font-mono);
+  font-weight: 700;
+}
+
 #csv-input {
   display: none;
 }

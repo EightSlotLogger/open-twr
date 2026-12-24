@@ -39,9 +39,9 @@
   <main class="container">
     <section id="dropzone" class="dropzone" aria-label="CSV Upload Area">
       <div>
-        <h1 class="dropzone-title">Drop your brokerage CSV to compute True Time-Weighted Return</h1>
+        <h1 class="dropzone-title">See Your Real Portfolio Return — Without Deposits Skewing the Math</h1>
         <p class="dropzone-sub">
-          Your file never leaves your browser RAM — zero servers, zero uploads, zero sign-up.
+          Drop your brokerage CSV to calculate institutional Time-Weighted Return (TWR) vs SPY, QQQ &amp; VTI. 100% local in your browser — zero uploads.
         </p>
       </div>
       <div class="broker-tags">
@@ -57,6 +57,14 @@
       </div>
       <input id="csv-input" type="file" accept=".csv,text/csv" />
     </section>
+
+    <div class="twr-explainer" role="note">
+      <span class="twr-explainer-tag">What is TWR?</span>
+      <span>
+        Start with <strong>$10k</strong> → deposit <strong>$7k</strong> → balance is <strong>$17k</strong>.
+        Naive balance growth looks like <span class="bad">+70%</span>, while your true investing skill (<strong>TWR</strong>) is <span class="good">0%</span>.
+      </span>
+    </div>
 
     <details id="guide-details" class="guide-details">
       <summary>
