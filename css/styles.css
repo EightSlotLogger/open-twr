@@ -15,8 +15,42 @@
   --amber: #f59e0b;
   --rose: #f43f5e;
   --rose-soft: rgba(244, 63, 94, 0.14);
+  --topbar-bg: rgba(8, 11, 16, 0.88);
+  --tooltip-bg: rgba(13, 19, 32, 0.96);
+  --code-bg: #080b10;
+  --code-ink: #e2e8f0;
+  --verdict-win-ink: #a7f3d0;
+  --verdict-lose-ink: #fecdd3;
+  --pitfall-ink: #fcd34d;
+  --card-shadow: none;
   --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
   --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-theme="light"] {
+  --bg: #f4f7fb;
+  --surface: #ffffff;
+  --surface-elev: #f1f5f9;
+  --border: #e2e8f0;
+  --border-hi: #cbd5e1;
+  --ink: #0f172a;
+  --muted: #475569;
+  --dim: #64748b;
+  --emerald: #059669;
+  --emerald-soft: rgba(5, 150, 105, 0.11);
+  --sky: #0284c7;
+  --sky-soft: rgba(2, 132, 199, 0.11);
+  --amber: #d97706;
+  --rose: #e11d48;
+  --rose-soft: rgba(225, 29, 72, 0.1);
+  --topbar-bg: rgba(255, 255, 255, 0.9);
+  --tooltip-bg: rgba(255, 255, 255, 0.98);
+  --code-bg: #f1f5f9;
+  --code-ink: #0f172a;
+  --verdict-win-ink: #065f46;
+  --verdict-lose-ink: #9f1239;
+  --pitfall-ink: #92400e;
+  --card-shadow: 0 2px 12px rgba(15, 23, 42, 0.05);
 }
 
 *,
@@ -62,7 +96,7 @@ a:hover {
   position: sticky;
   top: 0;
   z-index: 40;
-  background: rgba(8, 11, 16, 0.88);
+  background: var(--topbar-bg);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
 }
@@ -137,7 +171,7 @@ a:hover {
 
 .btn:hover {
   border-color: var(--sky);
-  background: #1d263b;
+  background: var(--surface);
 }
 
 .btn:active {
@@ -147,13 +181,35 @@ a:hover {
 .btn-primary {
   background: var(--emerald);
   border-color: var(--emerald);
+  color: #ffffff;
+}
+
+[data-theme="dark"] .btn-primary {
   color: #03150e;
 }
 
 .btn-primary:hover {
-  background: #34d399;
-  border-color: #34d399;
-  color: #03150e;
+  filter: brightness(1.08);
+}
+
+.theme-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border-hi);
+  background: var(--surface-elev);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+
+.theme-btn:hover {
+  color: var(--ink);
+  border-color: var(--sky);
 }
 
 .btn-ghost {
@@ -315,13 +371,13 @@ a:hover {
 .verdict-banner.win {
   background: var(--emerald-soft);
   border-color: rgba(16, 185, 129, 0.38);
-  color: #a7f3d0;
+  color: var(--verdict-win-ink);
 }
 
 .verdict-banner.lose {
   background: var(--rose-soft);
   border-color: rgba(244, 63, 94, 0.38);
-  color: #fecdd3;
+  color: var(--verdict-lose-ink);
 }
 
 .verdict-banner strong {
@@ -335,6 +391,7 @@ a:hover {
   border: 1px solid var(--border);
   border-radius: 18px;
   padding: 24px;
+  box-shadow: var(--card-shadow);
 }
 
 .card-top {
@@ -715,6 +772,11 @@ a:hover {
   color-scheme: dark;
 }
 
+[data-theme="light"] .date-input,
+[data-theme="light"] .manual-input {
+  color-scheme: light;
+}
+
 .date-input:focus {
   outline: none;
   border-color: var(--emerald);
@@ -757,9 +819,9 @@ a:hover {
   min-width: 195px;
   padding: 10px 12px;
   border-radius: 10px;
-  background: rgba(13, 19, 32, 0.96);
+  background: var(--tooltip-bg);
   border: 1px solid var(--border-hi);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.22);
   font-family: var(--font-mono);
   font-size: 12px;
   z-index: 20;
@@ -1017,11 +1079,11 @@ table.audit-table {
   margin: 12px 0 0;
   padding: 12px 14px;
   border-radius: 9px;
-  background: #080b10;
+  background: var(--code-bg);
   border: 1px solid var(--border);
   font-family: var(--font-mono);
   font-size: 12.5px;
-  color: #e2e8f0;
+  color: var(--code-ink);
   overflow-x: auto;
   line-height: 1.5;
 }
@@ -1032,7 +1094,7 @@ table.audit-table {
   border-radius: 8px;
   background: rgba(245, 158, 11, 0.1);
   border: 1px solid rgba(245, 158, 11, 0.3);
-  color: #fcd34d;
+  color: var(--pitfall-ink);
   font-size: 12.5px;
 }
 

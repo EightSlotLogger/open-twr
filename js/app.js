@@ -45,6 +45,7 @@
   // DOM Elements
   const dropOverlay = document.getElementById("drop-overlay");
   const csvInput = document.getElementById("csv-input");
+  const btnTheme = document.getElementById("btn-theme");
   const btnOpenInput = document.getElementById("btn-open-input");
   const btnPickModal = document.getElementById("btn-pick-modal");
   const modalDropzone = document.getElementById("modal-dropzone");
@@ -97,6 +98,78 @@
   const elAuditCount = document.getElementById("audit-count");
   const elAuditBody = document.getElementById("audit-table-body");
   const elBenchUpdated = document.getElementById("bench-updated");
+
+  // Theme Management: System (default) / Light / Dark with instant first-click flip
+  const THEME_STORAGE_KEY = "open_twr_theme_pref";
+  let themePref = "system";
+
+  function getSystemTheme() {
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches
+      ? "light"
+      : "dark";
+  }
+
+  function getResolvedTheme() {
+    return themePref === "system" ? getSystemTheme() : themePref;
+  }
+
+  function applyTheme(rerenderChart = true) {
+    const resolved = getResolvedTheme();
+    document.documentElement.setAttribute("data-theme", resolved);
+    if (btnTheme) {
+      if (themePref === "system") {
+        btnTheme.textContent = resolved === "light" ? "◐ Auto (Light)" : "◐ Auto (Dark)";
+      } else if (themePref === "light") {
+        btnTheme.textContent = "☀ Light";
+      } else {
+        btnTheme.textContent = "☾ Dark";
+      }
+    }
+    if (rerenderChart && state.twr) {
+      renderChart();
+    }
+  }
+
+  function initTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === "light" || saved === "dark" || saved === "system") {
+        themePref = saved;
+      }
+    } catch (_err) {
+      // ignore storage errors in private mode
+    }
+    applyTheme(false);
+
+    if (window.matchMedia) {
+      const mq = window.matchMedia("(prefers-color-scheme: light)");
+      const onSysChange = () => {
+        if (themePref === "system") applyTheme(true);
+      };
+      if (mq.addEventListener) mq.addEventListener("change", onSysChange);
+      else if (mq.addListener) mq.addListener(onSysChange);
+    }
+
+    if (btnTheme) {
+      btnTheme.addEventListener("click", () => {
+        const resolved = getResolvedTheme();
+        if (themePref === "system") {
+          // First click ALWAYS flips to the opposite theme for instant visual feedback
+          themePref = resolved === "dark" ? "light" : "dark";
+        } else if (themePref === "light") {
+          themePref = getSystemTheme() === "dark" ? "system" : "dark";
+        } else {
+          themePref = getSystemTheme() === "light" ? "system" : "light";
+        }
+        try {
+          localStorage.setItem(THEME_STORAGE_KEY, themePref);
+        } catch (_err) {
+          // ignore
+        }
+        applyTheme(true);
+      });
+    }
+  }
 
   function fmtSignedPct(val, digits = 1) {
     if (val === null || val === undefined || !Number.isFinite(val)) return "—";
@@ -475,18 +548,25 @@
       series.length <= 1 ? padL : padL + (i / (series.length - 1)) * plotW;
     const yOf = (v) => padT + ((yMax - v) / (yMax - yMin)) * plotH;
 
+    const isLight = getResolvedTheme() === "light";
+    const gridCol = isLight ? "#E2E8F0" : "#1E293B";
+    const zeroCol = isLight ? "#CBD5E1" : "#334155";
+    const axisInk = isLight ? "#64748B" : "#64748B";
+    const dotStroke = isLight ? "#FFFFFF" : "#080B10";
+    const portStroke = isLight ? "#059669" : "#10B981";
+
     const ticks = 4;
     let gridSvg = "";
     for (let t = 0; t <= ticks; t++) {
       const val = yMin + (t / ticks) * (yMax - yMin);
       const y = yOf(val);
-      gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#1E293B" stroke-dasharray="3 4" />`;
-      gridSvg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748B" font-size="11" font-family="SF Mono, monospace">${val >= 0 ? "+" : ""}${val.toFixed(0)}%</text>`;
+      gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="${gridCol}" stroke-dasharray="3 4" />`;
+      gridSvg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="${axisInk}" font-size="11" font-family="SF Mono, monospace">${val >= 0 ? "+" : ""}${val.toFixed(0)}%</text>`;
     }
 
     const yZero = yOf(0);
     if (yZero >= padT && yZero <= H - padB) {
-      gridSvg += `<line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="#334155" stroke-width="1.2" />`;
+      gridSvg += `<line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="${zeroCol}" stroke-width="1.2" />`;
     }
 
     const xCount = Math.min(5, series.length);
@@ -494,7 +574,7 @@
       const idx = Math.round((k / Math.max(1, xCount - 1)) * (series.length - 1));
       const x = xOf(idx);
       const anchor = k === 0 ? "start" : k === xCount - 1 ? "end" : "middle";
-      gridSvg += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="${anchor}" fill="#64748B" font-size="11" font-family="SF Mono, monospace">${series[idx].date}</text>`;
+      gridSvg += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="${anchor}" fill="${axisInk}" font-size="11" font-family="SF Mono, monospace">${series[idx].date}</text>`;
     }
 
     const portPts = series.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.twrPct).toFixed(1)}`);
@@ -516,14 +596,14 @@
         const cx = xOf(i).toFixed(1);
         const cy = yOf(series[i].twrPct).toFixed(1);
         const col = series[i].cf > 0 ? "#F59E0B" : "#F43F5E";
-        cfMarkers += `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${col}" stroke="#080B10" stroke-width="1.5" />`;
+        cfMarkers += `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${col}" stroke="${dotStroke}" stroke-width="1.5" />`;
       }
     }
 
     const hoverBenchDots = activeSyms
       .map(
         (s) =>
-          `<circle id="hover-dot-${s}" cx="0" cy="0" r="4.5" fill="${BENCH_COLORS[s]}" stroke="#080B10" stroke-width="2" opacity="0" />`
+          `<circle id="hover-dot-${s}" cx="0" cy="0" r="4.5" fill="${BENCH_COLORS[s]}" stroke="${dotStroke}" stroke-width="2" opacity="0" />`
       )
       .join("");
 
@@ -531,17 +611,17 @@
     elChartSvg.innerHTML = `
       <defs>
         <linearGradient id="portGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#10B981" stop-opacity="0.25" />
-          <stop offset="100%" stop-color="#10B981" stop-opacity="0.01" />
+          <stop offset="0%" stop-color="${portStroke}" stop-opacity="0.22" />
+          <stop offset="100%" stop-color="${portStroke}" stop-opacity="0.01" />
         </linearGradient>
       </defs>
       ${gridSvg}
       <path d="${portArea}" fill="url(#portGrad)" />
       ${benchPathsSvg}
-      <path d="${portLine}" fill="none" stroke="#10B981" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
+      <path d="${portLine}" fill="none" stroke="${portStroke}" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
       ${cfMarkers}
       <line id="hover-line" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="#94A3B8" stroke-width="1" stroke-dasharray="3 3" opacity="0" />
-      <circle id="hover-dot-port" cx="0" cy="0" r="5" fill="#10B981" stroke="#080B10" stroke-width="2" opacity="0" />
+      <circle id="hover-dot-port" cx="0" cy="0" r="5" fill="${portStroke}" stroke="${dotStroke}" stroke-width="2" opacity="0" />
       ${hoverBenchDots}
       <rect id="hover-capture" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair" />
     `;
@@ -664,16 +744,25 @@
     canvas.height = H;
     const ctx = canvas.getContext("2d");
 
-    ctx.fillStyle = "#080B10";
+    const isLight = getResolvedTheme() === "light";
+    const bgCol = isLight ? "#FFFFFF" : "#080B10";
+    const borderCol = isLight ? "#E2E8F0" : "#1E293B";
+    const inkCol = isLight ? "#0F172A" : "#F8FAFC";
+    const mutedCol = isLight ? "#475569" : "#94A3B8";
+    const dimCol = "#64748B";
+    const greenCol = isLight ? "#059669" : "#10B981";
+    const redCol = isLight ? "#E11D48" : "#F43F5E";
+
+    ctx.fillStyle = bgCol;
     ctx.fillRect(0, 0, W, H);
 
-    ctx.strokeStyle = "#1E293B";
+    ctx.strokeStyle = borderCol;
     ctx.lineWidth = 2;
     ctx.strokeRect(24, 24, W - 48, H - 48);
 
-    ctx.fillStyle = "#10B981";
+    ctx.fillStyle = greenCol;
     ctx.fillRect(56, 56, 10, 28);
-    ctx.fillStyle = "#F8FAFC";
+    ctx.fillStyle = inkCol;
     ctx.font = "700 22px -apple-system, Inter, sans-serif";
     ctx.fillText(
       isAll3 ? "OPEN-TWR  ·  YOUR REAL GAIN VS SPY / QQQ / VTI" : `OPEN-TWR  ·  YOUR REAL GAIN VS ${sym}`,
@@ -681,13 +770,13 @@
       78
     );
 
-    ctx.fillStyle = "#64748B";
+    ctx.fillStyle = dimCol;
     ctx.font = "600 16px SF Mono, Menlo, monospace";
     ctx.textAlign = "right";
     ctx.fillText(`${twr.startDate}  →  ${twr.endDate}`, W - 56, 76);
     ctx.textAlign = "left";
 
-    ctx.fillStyle = twr.totalTwrPct >= 0 ? "#10B981" : "#F43F5E";
+    ctx.fillStyle = twr.totalTwrPct >= 0 ? greenCol : redCol;
     ctx.font = "800 68px SF Mono, Menlo, monospace";
     ctx.fillText(fmtSignedPct(twr.totalTwrPct, 1), 56, 168);
 
@@ -695,20 +784,20 @@
     if (isAll3 && state.all3Extremes && state.all3Extremes.best) {
       const { best, worst } = state.all3Extremes;
       stats = [
-        { label: `BEST VS ${best.symbol}`, val: fmtSignedPct(best.edgePct, 1), col: best.edgePct >= 0 ? "#10B981" : "#F43F5E" },
-        { label: `TOUGHEST VS ${worst.symbol}`, val: fmtSignedPct(worst.edgePct, 1), col: worst.edgePct >= 0 ? "#10B981" : "#F43F5E" },
-        { label: "WORST DROP", val: fmtSignedPct(twr.maxDrawdownPct, 1), col: "#F43F5E" },
+        { label: `BEST VS ${best.symbol}`, val: fmtSignedPct(best.edgePct, 1), col: best.edgePct >= 0 ? greenCol : redCol },
+        { label: `TOUGHEST VS ${worst.symbol}`, val: fmtSignedPct(worst.edgePct, 1), col: worst.edgePct >= 0 ? greenCol : redCol },
+        { label: "WORST DROP", val: fmtSignedPct(twr.maxDrawdownPct, 1), col: redCol },
       ];
     } else {
       stats = [
-        { label: `VS SAME DEPOSITS IN ${sym}`, val: fmtSignedPct(pmeEdge, 1), col: pmeEdge >= 0 ? "#10B981" : "#F43F5E" },
-        { label: "YEARLY PACE (CAGR)", val: fmtSignedPct(twr.cagrPct, 1), col: "#F8FAFC" },
-        { label: "WORST DROP", val: fmtSignedPct(twr.maxDrawdownPct, 1), col: "#F43F5E" },
+        { label: `VS SAME DEPOSITS IN ${sym}`, val: fmtSignedPct(pmeEdge, 1), col: pmeEdge >= 0 ? greenCol : redCol },
+        { label: "YEARLY PACE (CAGR)", val: fmtSignedPct(twr.cagrPct, 1), col: inkCol },
+        { label: "WORST DROP", val: fmtSignedPct(twr.maxDrawdownPct, 1), col: redCol },
       ];
     }
     let sx = 500;
     for (const st of stats) {
-      ctx.fillStyle = "#64748B";
+      ctx.fillStyle = dimCol;
       ctx.font = "600 12.5px SF Mono, Menlo, monospace";
       ctx.fillText(st.label, sx, 124);
       ctx.fillStyle = st.col;
@@ -742,7 +831,7 @@
     const xOf = (i) => pL + (i / Math.max(1, series.length - 1)) * pW;
     const yOf = (v) => pT + ((yMax - v) / (yMax - yMin)) * pH;
 
-    ctx.strokeStyle = "#1E293B";
+    ctx.strokeStyle = borderCol;
     ctx.lineWidth = 1;
     for (let t = 0; t <= 4; t++) {
       const v = yMin + (t / 4) * (yMax - yMin);
@@ -751,7 +840,7 @@
       ctx.moveTo(pL, y);
       ctx.lineTo(pR, y);
       ctx.stroke();
-      ctx.fillStyle = "#64748B";
+      ctx.fillStyle = dimCol;
       ctx.font = "500 13px SF Mono, Menlo, monospace";
       ctx.textAlign = "right";
       ctx.fillText(`${v >= 0 ? "+" : ""}${v.toFixed(0)}%`, pL - 10, y + 4);
@@ -775,7 +864,7 @@
       ctx.restore();
     }
 
-    ctx.strokeStyle = "#10B981";
+    ctx.strokeStyle = greenCol;
     ctx.lineWidth = 3.5;
     ctx.beginPath();
     for (let i = 0; i < series.length; i++) {
@@ -786,9 +875,9 @@
     }
     ctx.stroke();
 
-    ctx.fillStyle = "#10B981";
+    ctx.fillStyle = greenCol;
     ctx.fillRect(56, 616, 16, 4);
-    ctx.fillStyle = "#F8FAFC";
+    ctx.fillStyle = inkCol;
     ctx.font = "600 14px SF Mono, Menlo, monospace";
     ctx.fillText(`Portfolio (${fmtSignedPct(twr.totalTwrPct, 1)})`, 78, 623);
 
@@ -798,12 +887,12 @@
       const bVal = arr.length > 0 ? arr[arr.length - 1] : 0;
       ctx.fillStyle = BENCH_COLORS[s] || "#38BDF8";
       ctx.fillRect(lx, 616, 14, 4);
-      ctx.fillStyle = "#94A3B8";
+      ctx.fillStyle = mutedCol;
       ctx.fillText(`${s} (${fmtSignedPct(bVal, 1)})`, lx + 20, 623);
       lx += 155;
     }
 
-    ctx.fillStyle = "#64748B";
+    ctx.fillStyle = dimCol;
     ctx.font = "500 13.5px -apple-system, Inter, sans-serif";
     ctx.textAlign = "right";
     ctx.fillText("No Dollar Amounts Shown · Calculated Locally", W - 56, 623);
@@ -1003,6 +1092,7 @@
   }
 
   async function init() {
+    initTheme();
     seedManualRows();
     bindEvents();
     await loadBenchmarks();
