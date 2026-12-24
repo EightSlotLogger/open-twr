@@ -7,14 +7,14 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self';"
   />
-  <title>Open-TWR — Your Real Portfolio Return, Minus Deposits</title>
+  <title>Open-TWR — Did Your Portfolio Beat the Market?</title>
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
   <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
     <div class="drop-overlay-box">
-      <h2>Drop your brokerage CSV anywhere</h2>
-      <p>Calculated 100% locally in browser RAM — zero uploads.</p>
+      <h2>Drop your CSV anywhere</h2>
+      <p>Calculated on your device — your file is never uploaded.</p>
     </div>
   </div>
 
@@ -23,22 +23,12 @@
       <div class="brand">
         <div class="brand-mark">TW</div>
         <span class="brand-name">Open-TWR</span>
-        <span class="privacy-pill" title="Verified via strict Content-Security-Policy (connect-src 'self')">
-          🔒 100% Local
-        </span>
+        <span class="privacy-pill">🔒 Stays on your device</span>
       </div>
 
       <div class="nav-actions">
-        <button id="btn-upload-top" class="btn btn-primary" type="button">Upload Your CSV</button>
-        <button id="btn-open-guide" class="btn btn-ghost" type="button">CSV Guide</button>
-        <span class="nfa-pill">
-          NFA
-          <span class="tip tip-down" tabindex="0">?
-            <span class="tip-box">
-              <strong>Not Financial Advice.</strong> Free MIT open-source utility running locally in your browser. Pre-tax math only (does not model taxes); verify against brokerage statements.
-            </span>
-          </span>
-        </span>
+        <button id="btn-open-guide" class="btn btn-ghost" type="button">How to get CSV</button>
+        <button id="btn-upload-top" class="btn btn-primary" type="button">Upload CSV</button>
       </div>
     </div>
   </header>
@@ -46,185 +36,121 @@
   <main class="container">
     <input id="csv-input" type="file" accept=".csv,text/csv" />
 
-    <div id="mode-strip" class="mode-strip is-demo">
-      <div class="mode-left">
-        <span id="mode-badge" class="mode-badge demo">Sample Data</span>
-        <span id="mode-desc">3-Year Roth IRA Demo (+$7k annual deposits). Drag &amp; drop your own CSV anywhere to replace.</span>
+    <div class="status-line">
+      <div class="status-left">
+        <span id="status-dot" class="status-dot"></span>
+        <span id="status-text">Showing 3-year sample — drop your CSV anywhere to check yours.</span>
       </div>
-      <div class="mode-right">
-        <button id="btn-template" class="btn btn-ghost" type="button">Template CSV</button>
-        <button id="btn-reset-demo" class="btn btn-ghost" type="button" style="display:none">Load Sample</button>
+      <div>
+        <button id="btn-template" class="link-btn" type="button">Download Template</button>
+        <button id="btn-reset-demo" class="link-btn" type="button" style="display:none; margin-left: 14px;">Back to Sample</button>
       </div>
     </div>
 
     <div id="error-box" class="alert alert-error" role="alert"></div>
     <div id="warn-box" class="alert alert-warn" role="status"></div>
 
-    <!-- #1 FOCAL POINT: Instant Side-by-Side Comparison -->
-    <section class="hero-focus" aria-live="polite">
-      <div>
-        <p class="hero-headline">
-          <strong>Did you actually beat the ETF?</strong> Compare your deposit-adjusted <strong>TWR</strong> against putting your <strong>exact same deposits &amp; withdrawals</strong> into SPY, QQQ, or VTI on the same dates.
-        </p>
-        <div class="compare-row">
-          <div class="compare-true">
-            <span class="compare-label">
-              Your Real Return (TWR)
-              <span class="tip" tabindex="0">?
-                <span class="tip-box">
-                  <strong>Time-Weighted Return (TWR)</strong> strips out deposits and withdrawals so you see pure investing skill — directly comparable to SPY / QQQ / VTI.
-                </span>
-              </span>
-            </span>
-            <p id="hero-twr" class="hero-number neutral">—</p>
-          </div>
-
-          <div class="compare-vs">
-            <span class="compare-label">
-              <span id="hero-edge-label">vs Same Cash in SPY</span>
-              <span class="tip" tabindex="0">?
-                <span class="tip-box">
-                  <strong>Same-Cashflow ETF Benchmark (PME):</strong> simulates putting your exact starting balance and every deposit/withdrawal into this ETF on the exact same dates. Shows how much more (or less) ending wealth your portfolio produced — something brokers don't show.
-                </span>
-              </span>
-            </span>
-            <span id="hero-edge" class="edge-number neutral">—</span>
-            <span id="hero-edge-sub" class="edge-sub"></span>
-          </div>
-
-          <div class="compare-vs">
-            <span class="compare-label">
-              Raw Balance Change
-              <span class="tip" tabindex="0">?
-                <span class="tip-box">
-                  Simple <code>(End NAV / Start NAV) - 1</code>. Adding cash makes this number look artificially inflated (or withdrawals make it look like a crash).
-                </span>
-              </span>
-            </span>
-            <span id="hero-naive" class="naive-number">—</span>
-            <span id="hero-naive-sub" class="naive-sub"></span>
-          </div>
-        </div>
-        <div id="hero-meta" class="hero-meta"></div>
-      </div>
-
-      <div class="hero-actions">
-        <button id="btn-share-card" class="btn" type="button">
-          Export Privacy Card (PNG)
-        </button>
-      </div>
+    <!-- #1 FOCAL POINT: Plain-English Question + Instant Verdict -->
+    <section class="hero" aria-live="polite">
+      <h1 id="hero-question" class="hero-question">Did Your Portfolio Beat S&amp;P 500 (SPY)?</h1>
+      <div id="verdict-banner" class="verdict-banner">Loading comparison…</div>
     </section>
 
-    <!-- #2 FOCAL POINT: Interactive Chart + Unified Range & Benchmark Bar -->
-    <section class="chart-card">
-      <div class="chart-toolbar">
-        <div class="toolbar-group" role="group" aria-label="Date Range">
+    <!-- #2 FOCAL POINT: One Clean Unified Card (Score + Controls + Chart) -->
+    <section class="main-card">
+      <div class="card-top">
+        <div class="score-pair">
+          <div class="score-block">
+            <span class="score-label">
+              <span class="swatch swatch-port"></span>
+              Your Real Gain
+            </span>
+            <span id="score-port" class="score-big neutral">—</span>
+            <span id="score-port-hint" class="score-hint">Deposits &amp; withdrawals removed</span>
+          </div>
+
+          <div class="score-block">
+            <span class="score-label">
+              <span class="swatch swatch-bench"></span>
+              <span id="score-bench-label">S&amp;P 500 (SPY)</span>
+            </span>
+            <span id="score-bench" class="score-mid">—</span>
+            <span id="score-bench-hint" class="score-hint">Same date range</span>
+          </div>
+        </div>
+
+        <button id="btn-share-card" class="btn" type="button">Share Image (No $)</button>
+      </div>
+
+      <div class="controls-row">
+        <div class="pill-group" role="group" aria-label="Compare Against ETF">
+          <button class="pill-btn bench-pill active-sky" data-bench="SPY" type="button">S&amp;P 500 (SPY)</button>
+          <button class="pill-btn bench-pill" data-bench="QQQ" type="button">Nasdaq (QQQ)</button>
+          <button class="pill-btn bench-pill" data-bench="VTI" type="button">Total US (VTI)</button>
+        </div>
+
+        <div class="pill-group" role="group" aria-label="Timeframe">
           <button class="pill-btn range-pill active-emerald" data-range="ALL" type="button">ALL</button>
           <button class="pill-btn range-pill" data-range="YTD" type="button">YTD</button>
           <button class="pill-btn range-pill" data-range="1Y" type="button">1Y</button>
           <button class="pill-btn range-pill" data-range="3Y" type="button">3Y</button>
+        </div>
+      </div>
+
+      <div class="chart-wrap">
+        <svg id="chart-svg" class="chart-svg" role="img" aria-label="Your Portfolio vs ETF Chart"></svg>
+        <div id="chart-tooltip" class="chart-tooltip"></div>
+      </div>
+
+      <div class="chart-footnote">
+        <span id="chart-period">—</span>
+        <span>● Colored dots show when you deposited or withdrew cash</span>
+      </div>
+    </section>
+
+    <!-- #3 ALL POWER STATS & CUSTOM DATES TUCKED CLEANLY OUT OF THE WAY -->
+    <details class="advanced-details">
+      <summary>
+        <span>Advanced Stats, Custom Dates &amp; Deposit Log (<span id="audit-count">0</span>)</span>
+      </summary>
+      <div class="advanced-body">
+        <div class="date-filter-row">
+          <span>Custom Dates:</span>
           <input id="range-start" class="date-input" type="date" aria-label="Start Date" />
           <span class="range-sep">→</span>
           <input id="range-end" class="date-input" type="date" aria-label="End Date" />
         </div>
 
-        <div class="toolbar-group" role="group" aria-label="Benchmark">
-          <button class="pill-btn bench-pill active-sky" data-bench="SPY" type="button">SPY</button>
-          <button class="pill-btn bench-pill" data-bench="QQQ" type="button">QQQ</button>
-          <button class="pill-btn bench-pill" data-bench="VTI" type="button">VTI</button>
+        <div class="adv-grid">
+          <div class="adv-card">
+            <div class="adv-label">Yearly Pace (CAGR)</div>
+            <div id="metric-cagr" class="adv-val neutral">—</div>
+            <div class="adv-sub">Annualized TWR</div>
+          </div>
+          <div class="adv-card">
+            <div class="adv-label">Dollar-Timed (XIRR)</div>
+            <div id="metric-xirr" class="adv-val neutral">—</div>
+            <div id="metric-pme-sub" class="adv-sub">vs same-cash ETF</div>
+          </div>
+          <div class="adv-card">
+            <div class="adv-label">Worst Drop (Max DD)</div>
+            <div id="metric-dd" class="adv-val neutral">—</div>
+            <div class="adv-sub">Peak-to-trough</div>
+          </div>
+          <div class="adv-card">
+            <div class="adv-label">Raw Balance Change</div>
+            <div id="metric-raw" class="adv-val neutral">—</div>
+            <div id="metric-raw-sub" class="adv-sub">Before removing deposits</div>
+          </div>
         </div>
-      </div>
 
-      <div class="chart-legend">
-        <span class="legend-item">
-          <span class="swatch swatch-port"></span>
-          <span id="legend-port">Portfolio TWR</span>
-        </span>
-        <span class="legend-item">
-          <span class="swatch swatch-bench"></span>
-          <span id="legend-bench">SPY Total Return</span>
-        </span>
-        <span class="legend-item" style="color: #64748b; font-size: 11.5px;">
-          ● Dots mark external deposits / withdrawals
-        </span>
-      </div>
-
-      <div class="chart-wrap">
-        <svg id="chart-svg" class="chart-svg" role="img" aria-label="TWR vs Benchmark Line Chart"></svg>
-        <div id="chart-tooltip" class="chart-tooltip"></div>
-      </div>
-    </section>
-
-    <!-- #3 SECONDARY DETAILS: 4 Compact Stat Pills -->
-    <section class="metric-strip" aria-label="Detailed Metrics">
-      <div class="metric-card">
-        <div class="metric-label">
-          Annualized CAGR
-          <span class="tip" tabindex="0">?
-            <span class="tip-box">
-              Annualized pace of your TWR curve: <code>(1 + TWR)^(365 / days) - 1</code>. Requires ≥ 30 days.
-            </span>
-          </span>
-        </div>
-        <div id="metric-cagr" class="metric-val neutral">—</div>
-        <div class="metric-sub">Yearly skill pace</div>
-      </div>
-
-      <div class="metric-card">
-        <div class="metric-label">
-          XIRR (Money-Weighted)
-          <span class="tip" tabindex="0">?
-            <span class="tip-box">
-              Annualized return weighted by when you deposited or withdrew cash.
-            </span>
-          </span>
-        </div>
-        <div id="metric-xirr" class="metric-val neutral">—</div>
-        <div class="metric-sub">Dollar-timed / yr</div>
-      </div>
-
-      <div class="metric-card">
-        <div class="metric-label">
-          Max Drawdown
-          <span class="tip" tabindex="0">?
-            <span class="tip-box">
-              Largest peak-to-trough drop on your cashflow-adjusted TWR curve.
-            </span>
-          </span>
-        </div>
-        <div id="metric-dd" class="metric-val neutral">—</div>
-        <div class="metric-sub">Worst peak-to-trough</div>
-      </div>
-
-      <div class="metric-card">
-        <div class="metric-label">
-          PME Benchmark XIRR
-          <span class="tip" tabindex="0">?
-            <span class="tip-box">
-              <strong>Public Market Equivalent:</strong> what your XIRR would be if every deposit &amp; withdrawal bought the selected ETF on the exact same dates.
-            </span>
-          </span>
-        </div>
-        <div id="metric-pme" class="metric-val neutral">—</div>
-        <div id="metric-pme-sub" class="metric-sub">Same cashflows in SPY</div>
-      </div>
-    </section>
-
-    <details class="audit-details">
-      <summary>
-        <span>External Cashflow &amp; Audit Log (<span id="audit-count">0</span>)</span>
-      </summary>
-      <div class="audit-body">
-        <p class="audit-note">
-          These deposits/withdrawals are neutralized in TWR. Dollar amounts stay in local RAM and never appear on the exported Privacy PNG Card.
-        </p>
         <div class="table-scroll">
           <table class="audit-table">
             <thead>
               <tr>
                 <th>Date</th>
                 <th>Type</th>
-                <th>Description</th>
+                <th>Note</th>
                 <th class="num">Amount</th>
               </tr>
             </thead>
@@ -236,103 +162,70 @@
 
     <footer class="footer">
       <div>
-        Built by <a href="https://eightslotlogger.github.io" target="_blank" rel="noopener">Eight-Slot Logger</a> · MIT Open Source · Not financial advice.
+        Built by <a href="https://eightslotlogger.github.io" target="_blank" rel="noopener">Eight-Slot Logger</a> · Free MIT Open Source · Pre-tax math only, not financial advice.
       </div>
       <div id="bench-updated"></div>
     </footer>
   </main>
 
-  <!-- Clean Modal: CSV Schema & Broker Export Guide -->
+  <!-- Modal: Simple CSV Export Guide -->
   <div id="guide-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="guide-modal-title" class="modal-title">CSV Schema &amp; How to Export from Your Broker</h2>
+        <h2 id="guide-modal-title" class="modal-title">How to Get Your CSV File</h2>
         <button id="btn-close-guide" class="modal-close" type="button" aria-label="Close">×</button>
       </div>
 
       <div class="guide-tabs" role="tablist">
-        <button class="guide-tab active" data-guide="schema" type="button">Generic Schema</button>
+        <button class="guide-tab active" data-guide="schema" type="button">Simple 3-Column CSV</button>
         <button class="guide-tab" data-guide="fidelity" type="button">Fidelity</button>
-        <button class="guide-tab" data-guide="schwab" type="button">Charles Schwab</button>
+        <button class="guide-tab" data-guide="schwab" type="button">Schwab</button>
         <button class="guide-tab" data-guide="ibkr" type="button">IBKR</button>
         <button class="guide-tab" data-guide="robinhood" type="button">Robinhood</button>
       </div>
 
       <div id="guide-schema" class="guide-panel active">
-        <div class="table-scroll">
-          <table class="audit-table">
-            <thead>
-              <tr>
-                <th>Column</th>
-                <th>Required</th>
-                <th>Format</th>
-                <th>Meaning</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><code>date</code></td>
-                <td>Yes</td>
-                <td><code>YYYY-MM-DD</code></td>
-                <td>Snapshot date (weekly or monthly works great; ≥ 2 dates).</td>
-              </tr>
-              <tr>
-                <td><code>nav</code></td>
-                <td>Yes</td>
-                <td>Positive number</td>
-                <td>Total account value (stocks + ETFs + cash) on that date.</td>
-              </tr>
-              <tr>
-                <td><code>cashflow</code></td>
-                <td>No (default <code>0</code>)</td>
-                <td><code>+</code> deposit / <code>-</code> withdrawal</td>
-                <td>External bank transfers / IRA contributions / withdrawals only.</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <p style="margin:0 0 10px; color:#94a3b8; font-size:13.5px;">
+          Works with any broker worldwide — just list your account total once a month (or week) and any bank deposits/withdrawals:
+        </p>
         <pre class="schema-code">date,nav,cashflow
 2026-01-02,20000.00,0
 2026-02-02,21100.00,0
 2026-03-02,26500.00,5000
 2026-04-01,27800.00,0</pre>
         <div class="pitfall-box">
-          <strong>Important:</strong> Put only <strong>external cash</strong> (ACH deposits, IRA contributions, withdrawals) in <code>cashflow</code>. Internal stock buys/sells and dividends stay inside your portfolio — leave <code>cashflow</code> as <code>0</code>.
+          <strong>Rule of thumb:</strong> Put <strong>+amount</strong> when you add money from your bank, <strong>-amount</strong> when you withdraw cash, and <strong>0</strong> for everything else (buying/selling stocks and dividends stay inside the account).
         </div>
       </div>
 
       <div id="guide-fidelity" class="guide-panel">
         <ol class="guide-steps">
           <li>Log in to <strong>Fidelity.com</strong> → <strong>Accounts &amp; Trade → Portfolio</strong>.</li>
-          <li>Open <strong>Activity &amp; Orders → History</strong> and choose your date range (up to 90 days per download).</li>
-          <li>Click the <strong>Download (↓)</strong> icon to save <code>Accounts_History.csv</code> and drop it anywhere on this page.</li>
+          <li>Click <strong>Activity &amp; Orders → History</strong>, pick a date range, and click <strong>Download (↓)</strong>.</li>
+          <li>Drop the downloaded CSV file anywhere on this page.</li>
         </ol>
-        <div class="pitfall-box">
-          <strong>Tip:</strong> For multi-year accuracy, copy month-end Total Account Value from <strong>Statements</strong> into our 3-column <strong>Generic Schema</strong> CSV.
-        </div>
       </div>
 
       <div id="guide-schwab" class="guide-panel">
         <ol class="guide-steps">
           <li>Log in to <strong>Schwab.com</strong> → <strong>Accounts → History</strong>.</li>
-          <li>Select your account and date range (up to 4 years per export).</li>
-          <li>Click <strong>Export → CSV</strong> and drop the file anywhere on this page (<code>MoneyLink</code> / <code>ACH</code> / <code>Wire</code> transfers are auto-detected).</li>
+          <li>Choose your account and date range (up to 4 years).</li>
+          <li>Click <strong>Export → CSV</strong> and drop the file anywhere on this page.</li>
         </ol>
       </div>
 
       <div id="guide-ibkr" class="guide-panel">
         <ol class="guide-steps">
           <li>Log in to <strong>IBKR Client Portal</strong> → <strong>Performance &amp; Reports → Statements</strong>.</li>
-          <li>Open <strong>Activity Statement</strong> (include <strong>Net Asset Value</strong> and <strong>Deposits &amp; Withdrawals</strong>).</li>
-          <li>Choose your period, select Format: <strong>CSV</strong>, download, and drop it anywhere on this page.</li>
+          <li>Open <strong>Activity Statement</strong>, pick your period, select Format: <strong>CSV</strong>, and download.</li>
+          <li>Drop the file anywhere on this page — balances and deposits are read automatically.</li>
         </ol>
       </div>
 
       <div id="guide-robinhood" class="guide-panel">
         <ol class="guide-steps">
-          <li>Log in to <strong>Robinhood.com</strong> (web) → <strong>Account → Reports and Statements</strong>.</li>
-          <li>Generate an <strong>Account Activity</strong> CSV report for your deposit/withdrawal dates.</li>
-          <li>Pair those cashflow dates with monthly ending balances from <strong>Monthly Statements</strong> in our 3-column <strong>Generic Schema</strong> CSV.</li>
+          <li>Log in to <strong>Robinhood.com</strong> → <strong>Account → Reports and Statements</strong>.</li>
+          <li>Export <strong>Account Activity</strong> (CSV) for your deposit dates, and pair with your monthly statement balances in the <strong>Simple 3-Column CSV</strong> template.</li>
         </ol>
       </div>
     </div>

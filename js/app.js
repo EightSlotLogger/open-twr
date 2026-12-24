@@ -1,5 +1,5 @@
 /**
- * Open-TWR Application Controller, Interactive SVG Chart & Privacy PNG Share Card Exporter.
+ * Open-TWR Streamlined Zero-Jargon Controller, Interactive Chart & Privacy PNG Exporter.
  * Zero external dependencies. 100% browser-local execution.
  */
 
@@ -8,6 +8,12 @@
 
   const Engine = window.OpenTwrEngine;
   const Parsers = window.OpenTwrParsers;
+
+  const BENCH_NAMES = {
+    SPY: "S&P 500 (SPY)",
+    QQQ: "Nasdaq (QQQ)",
+    VTI: "Total US (VTI)",
+  };
 
   const state = {
     benchmarks: null,
@@ -38,36 +44,35 @@
   const btnResetDemo = document.getElementById("btn-reset-demo");
   const btnShareCard = document.getElementById("btn-share-card");
 
-  const elModeStrip = document.getElementById("mode-strip");
-  const elModeBadge = document.getElementById("mode-badge");
-  const elModeDesc = document.getElementById("mode-desc");
-  const elRangeStart = document.getElementById("range-start");
-  const elRangeEnd = document.getElementById("range-end");
+  const elStatusDot = document.getElementById("status-dot");
+  const elStatusText = document.getElementById("status-text");
   const errorBox = document.getElementById("error-box");
   const warnBox = document.getElementById("warn-box");
 
-  const elHeroTwr = document.getElementById("hero-twr");
-  const elHeroEdgeLabel = document.getElementById("hero-edge-label");
-  const elHeroEdge = document.getElementById("hero-edge");
-  const elHeroEdgeSub = document.getElementById("hero-edge-sub");
-  const elHeroNaive = document.getElementById("hero-naive");
-  const elHeroNaiveSub = document.getElementById("hero-naive-sub");
-  const elHeroMeta = document.getElementById("hero-meta");
+  const elHeroQuestion = document.getElementById("hero-question");
+  const elVerdictBanner = document.getElementById("verdict-banner");
+  const elScorePort = document.getElementById("score-port");
+  const elScorePortHint = document.getElementById("score-port-hint");
+  const elScoreBenchLabel = document.getElementById("score-bench-label");
+  const elScoreBench = document.getElementById("score-bench");
+  const elChartPeriod = document.getElementById("chart-period");
+
+  const elRangeStart = document.getElementById("range-start");
+  const elRangeEnd = document.getElementById("range-end");
   const elMetricCagr = document.getElementById("metric-cagr");
   const elMetricXirr = document.getElementById("metric-xirr");
-  const elMetricDd = document.getElementById("metric-dd");
-  const elMetricPme = document.getElementById("metric-pme");
   const elMetricPmeSub = document.getElementById("metric-pme-sub");
+  const elMetricDd = document.getElementById("metric-dd");
+  const elMetricRaw = document.getElementById("metric-raw");
+  const elMetricRawSub = document.getElementById("metric-raw-sub");
 
-  const elLegendPort = document.getElementById("legend-port");
-  const elLegendBench = document.getElementById("legend-bench");
   const elChartSvg = document.getElementById("chart-svg");
   const elChartTooltip = document.getElementById("chart-tooltip");
   const elAuditCount = document.getElementById("audit-count");
   const elAuditBody = document.getElementById("audit-table-body");
   const elBenchUpdated = document.getElementById("bench-updated");
 
-  function fmtSignedPct(val, digits = 2) {
+  function fmtSignedPct(val, digits = 1) {
     if (val === null || val === undefined || !Number.isFinite(val)) return "—";
     const sign = val > 0 ? "+" : "";
     return `${sign}${val.toFixed(digits)}%`;
@@ -142,7 +147,7 @@
       }
     }
     if (state.benchmarks && elBenchUpdated) {
-      elBenchUpdated.textContent = `SPY / QQQ / VTI closes through ${state.benchmarks.end_date}`;
+      elBenchUpdated.textContent = `Market data through ${state.benchmarks.end_date}`;
     }
   }
 
@@ -153,20 +158,16 @@
     return d.toISOString().slice(0, 10);
   }
 
-  function updateModeStrip() {
+  function updateStatusLine() {
     if (state.isDemo) {
-      elModeStrip.classList.add("is-demo");
-      elModeBadge.textContent = "Sample Portfolio";
-      elModeBadge.className = "mode-badge demo";
-      elModeDesc.textContent =
-        "3-Year Roth IRA Demo (+$7k annual deposits). Drag & drop your own CSV anywhere to replace.";
+      elStatusDot.classList.remove("live");
+      elStatusText.textContent =
+        "Showing 3-year sample — drop your CSV anywhere to check your own portfolio.";
       btnResetDemo.style.display = "none";
     } else {
-      elModeStrip.classList.remove("is-demo");
-      elModeBadge.textContent = "Your Portfolio";
-      elModeBadge.className = "mode-badge user";
-      elModeDesc.textContent = `${state.sourceLabel} · Calculated 100% locally in browser RAM.`;
-      btnResetDemo.style.display = "inline-flex";
+      elStatusDot.classList.add("live");
+      elStatusText.textContent = `Your file: ${state.sourceLabel} (processed locally on your device)`;
+      btnResetDemo.style.display = "inline";
     }
   }
 
@@ -247,10 +248,10 @@
       elRangeEnd.min = fullTwr.startDate;
       elRangeEnd.max = fullTwr.endDate;
 
-      updateModeStrip();
+      updateStatusLine();
       setRangePreset("ALL");
     } catch (err) {
-      showError(err && err.message ? err.message : "Failed to parse CSV file.");
+      showError(err && err.message ? err.message : "Could not read that CSV file.");
     }
   }
 
@@ -275,79 +276,76 @@
       lastPt.nav
     );
 
-    renderMetrics();
+    renderView();
     renderChart();
     renderAuditTable();
   }
 
-  function renderMetrics() {
+  function renderView() {
     const twr = state.twr;
     const sym = state.selectedBench;
+    const benchLabel = BENCH_NAMES[sym] || sym;
     const benchEnd =
       state.benchSeries.length > 0 ? state.benchSeries[state.benchSeries.length - 1] : 0;
-    const alphaPct = twr.totalTwrPct - benchEnd;
 
     const firstPt = twr.series[0];
     const lastPt = twr.series[twr.series.length - 1];
     const rawBalancePct = (lastPt.nav / firstPt.nav - 1.0) * 100.0;
     const netFlow = state.activeCashflows.reduce((acc, f) => acc + f.amount, 0);
 
-    elHeroTwr.textContent = fmtSignedPct(twr.totalTwrPct);
-    setValueClass(elHeroTwr, twr.totalTwrPct);
+    // 1. Plain-English Question + Instant Verdict
+    elHeroQuestion.textContent = `Did Your Portfolio Beat ${benchLabel}?`;
 
-    elHeroEdgeLabel.textContent = `vs Same Cash in ${sym}`;
-    if (state.pme && Number.isFinite(state.pme.wealthEdgePct)) {
-      elHeroEdge.textContent = fmtSignedPct(state.pme.wealthEdgePct);
-      setValueClass(elHeroEdge, state.pme.wealthEdgePct);
-      elHeroEdgeSub.textContent =
-        state.pme.wealthEdgePct >= 0
-          ? `More ending wealth than buying ${sym}`
-          : `Less ending wealth than buying ${sym}`;
+    const edge =
+      state.pme && Number.isFinite(state.pme.wealthEdgePct)
+        ? state.pme.wealthEdgePct
+        : twr.totalTwrPct - benchEnd;
+
+    elVerdictBanner.classList.remove("win", "lose");
+    if (edge >= 0) {
+      elVerdictBanner.classList.add("win");
+      elVerdictBanner.innerHTML = `✅ <span>Yes — you ended up <strong>${fmtSignedPct(edge, 1)}</strong> ahead of putting the same deposits into ${sym}</span>`;
     } else {
-      elHeroEdge.textContent = "—";
-      setValueClass(elHeroEdge, null);
-      elHeroEdgeSub.textContent = `Requires ${sym} price overlap`;
+      elVerdictBanner.classList.add("lose");
+      elVerdictBanner.innerHTML = `❌ <span>No — putting the same deposits into ${sym} would have ended <strong>+${Math.abs(edge).toFixed(1)}%</strong> higher</span>`;
     }
 
-    elHeroNaive.textContent = fmtSignedPct(rawBalancePct);
-    if (state.activeCashflows.length > 0 && Math.abs(rawBalancePct - twr.totalTwrPct) > 0.05) {
-      elHeroNaive.classList.remove("no-strike");
-      const dir = netFlow >= 0 ? "Inflated" : "Dragged";
-      elHeroNaiveSub.textContent = `${dir} by ${fmtCompactCurrency(netFlow)} net cashflows`;
+    // 2. Main Card Scores (Clean, Zero Jargon)
+    elScorePort.textContent = fmtSignedPct(twr.totalTwrPct, 1);
+    setValueClass(elScorePort, twr.totalTwrPct);
+
+    if (state.activeCashflows.length > 0) {
+      elScorePortHint.textContent = `${state.activeCashflows.length} deposit/withdrawal event${state.activeCashflows.length === 1 ? "" : "s"} (${fmtCompactCurrency(netFlow)} net) excluded`;
     } else {
-      elHeroNaive.classList.add("no-strike");
-      elHeroNaiveSub.textContent = "No deposits in this range";
+      elScorePortHint.textContent = "No deposits or withdrawals in this period";
     }
 
-    const flowCount = state.activeCashflows.length;
-    elHeroMeta.textContent = `${twr.startDate} → ${twr.endDate}  ·  vs ${sym}: ${fmtSignedPct(alphaPct)}  ·  ${flowCount} external cashflow${flowCount === 1 ? "" : "s"}`;
+    elScoreBenchLabel.textContent = benchLabel;
+    elScoreBench.textContent = fmtSignedPct(benchEnd, 1);
+    elChartPeriod.textContent = `${twr.startDate} → ${twr.endDate}  ·  ${twr.series.length} snapshots`;
 
-    elMetricCagr.textContent = fmtSignedPct(twr.cagrPct);
+    // 3. Collapsed Advanced Stats
+    elMetricCagr.textContent = fmtSignedPct(twr.cagrPct, 2);
     setValueClass(elMetricCagr, twr.cagrPct);
 
-    elMetricXirr.textContent = fmtSignedPct(state.xirrPct);
+    elMetricXirr.textContent = fmtSignedPct(state.xirrPct, 2);
     setValueClass(elMetricXirr, state.xirrPct);
 
-    elMetricDd.textContent = fmtSignedPct(twr.maxDrawdownPct);
-    setValueClass(elMetricDd, twr.maxDrawdownPct < 0 ? -1 : 0);
-
     if (state.pme && Number.isFinite(state.pme.pmeXirrPct)) {
-      elMetricPme.textContent = fmtSignedPct(state.pme.pmeXirrPct);
-      setValueClass(elMetricPme, state.pme.pmeXirrPct);
-      if (Number.isFinite(state.xirrPct)) {
-        const diff = state.xirrPct - state.pme.pmeXirrPct;
-        elMetricPmeSub.textContent = `Your XIRR ${diff >= 0 ? "+" : ""}${diff.toFixed(2)}%/yr vs ${sym}`;
-      } else {
-        elMetricPmeSub.textContent = `Same cashflows in ${sym}`;
-      }
+      elMetricPmeSub.textContent = `${sym} same-cash XIRR: ${fmtSignedPct(state.pme.pmeXirrPct, 2)}`;
     } else {
-      elMetricPme.textContent = "—";
-      setValueClass(elMetricPme, null);
-      elMetricPmeSub.textContent = `Requires ${sym} overlap`;
+      elMetricPmeSub.textContent = `Same-cash ${sym} XIRR`;
     }
 
-    elLegendPort.textContent = `Portfolio TWR (${fmtSignedPct(twr.totalTwrPct)})`;
-    elLegendBench.textContent = `${sym} Total Return (${fmtSignedPct(benchEnd)})`;
+    elMetricDd.textContent = fmtSignedPct(twr.maxDrawdownPct, 2);
+    setValueClass(elMetricDd, twr.maxDrawdownPct < 0 ? -1 : 0);
+
+    elMetricRaw.textContent = fmtSignedPct(rawBalancePct, 1);
+    setValueClass(elMetricRaw, rawBalancePct);
+    elMetricRawSub.textContent =
+      state.activeCashflows.length > 0
+        ? `Includes ${fmtCompactCurrency(netFlow)} net cashflows`
+        : "Same as real gain (no cashflows)";
   }
 
   function renderChart() {
@@ -355,12 +353,12 @@
     const bench = state.benchSeries;
     const sym = state.selectedBench;
 
-    const W = 980;
-    const H = 320;
-    const padL = 54;
-    const padR = 18;
-    const padT = 18;
-    const padB = 32;
+    const W = 900;
+    const H = 300;
+    const padL = 52;
+    const padR = 16;
+    const padT = 16;
+    const padB = 30;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
@@ -393,12 +391,12 @@
       gridSvg += `<line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="#334155" stroke-width="1.2" />`;
     }
 
-    const xCount = Math.min(6, series.length);
+    const xCount = Math.min(5, series.length);
     for (let k = 0; k < xCount; k++) {
       const idx = Math.round((k / Math.max(1, xCount - 1)) * (series.length - 1));
       const x = xOf(idx);
       const anchor = k === 0 ? "start" : k === xCount - 1 ? "end" : "middle";
-      gridSvg += `<text x="${x.toFixed(1)}" y="${H - 9}" text-anchor="${anchor}" fill="#64748B" font-size="11" font-family="SF Mono, monospace">${series[idx].date}</text>`;
+      gridSvg += `<text x="${x.toFixed(1)}" y="${H - 8}" text-anchor="${anchor}" fill="#64748B" font-size="11" font-family="SF Mono, monospace">${series[idx].date}</text>`;
     }
 
     const portPts = series.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.twrPct).toFixed(1)}`);
@@ -414,7 +412,7 @@
         const cx = xOf(i).toFixed(1);
         const cy = yOf(series[i].twrPct).toFixed(1);
         const col = series[i].cf > 0 ? "#F59E0B" : "#F43F5E";
-        cfMarkers += `<circle cx="${cx}" cy="${cy}" r="4" fill="${col}" stroke="#080B10" stroke-width="1.5" />`;
+        cfMarkers += `<circle cx="${cx}" cy="${cy}" r="4.5" fill="${col}" stroke="#080B10" stroke-width="1.5" />`;
       }
     }
 
@@ -422,14 +420,14 @@
     elChartSvg.innerHTML = `
       <defs>
         <linearGradient id="portGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#10B981" stop-opacity="0.26" />
+          <stop offset="0%" stop-color="#10B981" stop-opacity="0.25" />
           <stop offset="100%" stop-color="#10B981" stop-opacity="0.01" />
         </linearGradient>
       </defs>
       ${gridSvg}
       <path d="${portArea}" fill="url(#portGrad)" />
       <path d="${benchLine}" fill="none" stroke="#38BDF8" stroke-width="2" stroke-dasharray="5 4" opacity="0.9" />
-      <path d="${portLine}" fill="none" stroke="#10B981" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
+      <path d="${portLine}" fill="none" stroke="#10B981" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round" />
       ${cfMarkers}
       <line id="hover-line" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="#94A3B8" stroke-width="1" stroke-dasharray="3 3" opacity="0" />
       <circle id="hover-dot-port" cx="0" cy="0" r="5" fill="#10B981" stroke="#080B10" stroke-width="2" opacity="0" />
@@ -467,21 +465,21 @@
 
       const cfLine =
         Math.abs(pt.cf) > 1e-9
-          ? `<div class="tt-row"><span style="color:#F59E0B">Cashflow</span><span>${fmtCurrency(pt.cf)}</span></div>`
+          ? `<div class="tt-row"><span style="color:#F59E0B">${pt.cf > 0 ? "Deposit" : "Withdrawal"}</span><span>${fmtCurrency(pt.cf)}</span></div>`
           : "";
       elChartTooltip.innerHTML = `
         <div class="tt-date">${pt.date}</div>
-        <div class="tt-row"><span style="color:#10B981">Portfolio TWR</span><span>${fmtSignedPct(pt.twrPct)}</span></div>
-        <div class="tt-row"><span style="color:#38BDF8">${sym}</span><span>${fmtSignedPct(bVal)}</span></div>
-        <div class="tt-row"><span style="color:#94A3B8">Spread</span><span>${fmtSignedPct(pt.twrPct - bVal)}</span></div>
+        <div class="tt-row"><span style="color:#10B981">Your Portfolio</span><span>${fmtSignedPct(pt.twrPct, 1)}</span></div>
+        <div class="tt-row"><span style="color:#38BDF8">${sym}</span><span>${fmtSignedPct(bVal, 1)}</span></div>
+        <div class="tt-row"><span style="color:#94A3B8">Difference</span><span>${fmtSignedPct(pt.twrPct - bVal, 1)}</span></div>
         ${cfLine}
       `;
       elChartTooltip.classList.add("show");
 
       const pxX = (cx / W) * rect.width;
-      const leftPos = pxX > rect.width * 0.65 ? pxX - 208 : pxX + 14;
+      const leftPos = pxX > rect.width * 0.65 ? pxX - 210 : pxX + 14;
       elChartTooltip.style.left = `${Math.max(8, leftPos)}px`;
-      elChartTooltip.style.top = "12px";
+      elChartTooltip.style.top = "10px";
     }
 
     function onLeave() {
@@ -497,11 +495,10 @@
 
   function renderAuditTable() {
     const flows = state.activeCashflows || [];
-    const series = state.twr.series || [];
-    elAuditCount.textContent = `${flows.length} cashflow${flows.length === 1 ? "" : "s"} · ${series.length} snapshots`;
+    elAuditCount.textContent = `${flows.length} deposit/withdrawal${flows.length === 1 ? "" : "s"}`;
 
     if (flows.length === 0) {
-      elAuditBody.innerHTML = `<tr><td colspan="4" style="color:#64748B">No external deposits or withdrawals in this date range.</td></tr>`;
+      elAuditBody.innerHTML = `<tr><td colspan="4" style="color:#64748B">No deposits or withdrawals in this date range.</td></tr>`;
       return;
     }
     elAuditBody.innerHTML = flows
@@ -528,7 +525,10 @@
     const bench = state.benchSeries;
     const sym = state.selectedBench;
     const benchEnd = bench.length > 0 ? bench[bench.length - 1] : 0;
-    const spread = twr.totalTwrPct - benchEnd;
+    const pmeEdge =
+      state.pme && Number.isFinite(state.pme.wealthEdgePct)
+        ? state.pme.wealthEdgePct
+        : twr.totalTwrPct - benchEnd;
 
     const canvas = document.createElement("canvas");
     const W = 1200;
@@ -548,7 +548,7 @@
     ctx.fillRect(56, 56, 10, 28);
     ctx.fillStyle = "#F8FAFC";
     ctx.font = "700 22px -apple-system, Inter, sans-serif";
-    ctx.fillText("OPEN-TWR  ·  VERIFIED TIME-WEIGHTED RETURN", 78, 78);
+    ctx.fillText(`OPEN-TWR  ·  YOUR REAL GAIN VS ${sym}`, 78, 78);
 
     ctx.fillStyle = "#64748B";
     ctx.font = "600 16px SF Mono, Menlo, monospace";
@@ -558,23 +558,22 @@
 
     ctx.fillStyle = twr.totalTwrPct >= 0 ? "#10B981" : "#F43F5E";
     ctx.font = "800 68px SF Mono, Menlo, monospace";
-    ctx.fillText(fmtSignedPct(twr.totalTwrPct), 56, 168);
+    ctx.fillText(fmtSignedPct(twr.totalTwrPct, 1), 56, 168);
 
-    const pmeEdge = state.pme && Number.isFinite(state.pme.wealthEdgePct) ? state.pme.wealthEdgePct : spread;
     const stats = [
-      { label: "ANNUALIZED CAGR", val: fmtSignedPct(twr.cagrPct), col: "#F8FAFC" },
-      { label: `VS SAME CASH IN ${sym}`, val: fmtSignedPct(pmeEdge), col: pmeEdge >= 0 ? "#10B981" : "#F43F5E" },
-      { label: "MAX DRAWDOWN", val: fmtSignedPct(twr.maxDrawdownPct), col: "#F43F5E" },
+      { label: `VS SAME DEPOSITS IN ${sym}`, val: fmtSignedPct(pmeEdge, 1), col: pmeEdge >= 0 ? "#10B981" : "#F43F5E" },
+      { label: "YEARLY PACE (CAGR)", val: fmtSignedPct(twr.cagrPct, 1), col: "#F8FAFC" },
+      { label: "WORST DROP", val: fmtSignedPct(twr.maxDrawdownPct, 1), col: "#F43F5E" },
     ];
-    let sx = 540;
+    let sx = 500;
     for (const st of stats) {
       ctx.fillStyle = "#64748B";
-      ctx.font = "600 13px SF Mono, Menlo, monospace";
+      ctx.font = "600 12.5px SF Mono, Menlo, monospace";
       ctx.fillText(st.label, sx, 124);
       ctx.fillStyle = st.col;
       ctx.font = "700 28px SF Mono, Menlo, monospace";
       ctx.fillText(st.val, sx, 162);
-      sx += 210;
+      sx += 225;
     }
 
     const pL = 72;
@@ -644,17 +643,17 @@
     ctx.fillRect(56, 616, 16, 4);
     ctx.fillStyle = "#F8FAFC";
     ctx.font = "600 15px SF Mono, Menlo, monospace";
-    ctx.fillText(`Portfolio TWR (${fmtSignedPct(twr.totalTwrPct)})`, 80, 623);
+    ctx.fillText(`Your Portfolio (${fmtSignedPct(twr.totalTwrPct, 1)})`, 80, 623);
 
     ctx.fillStyle = "#38BDF8";
     ctx.fillRect(340, 616, 16, 4);
     ctx.fillStyle = "#94A3B8";
-    ctx.fillText(`${sym} (${fmtSignedPct(benchEnd)})`, 364, 623);
+    ctx.fillText(`${sym} (${fmtSignedPct(benchEnd, 1)})`, 364, 623);
 
     ctx.fillStyle = "#64748B";
     ctx.font = "500 14px -apple-system, Inter, sans-serif";
     ctx.textAlign = "right";
-    ctx.fillText("100% Local · Zero Dollar Amounts Shown · Not Financial Advice", W - 56, 623);
+    ctx.fillText("No Dollar Amounts Shown · Calculated Locally · Not Financial Advice", W - 56, 623);
 
     const link = document.createElement("a");
     link.download = `open-twr-${twr.startDate}-to-${twr.endDate}.png`;
@@ -679,7 +678,7 @@
       processCsvText(String(reader.result || ""), file.name, false);
     };
     reader.onerror = () => {
-      showError("Could not read file in browser.");
+      showError("Could not read file on your device.");
     };
     reader.readAsText(file);
   }
@@ -689,7 +688,7 @@
     btnTemplate.addEventListener("click", downloadTemplateCsv);
     btnShareCard.addEventListener("click", exportPrivacyShareCard);
     btnResetDemo.addEventListener("click", () => {
-      processCsvText(Parsers.DEMO_CSV, "3Y Roth IRA Sample", true);
+      processCsvText(Parsers.DEMO_CSV, "3-Year Sample", true);
     });
 
     csvInput.addEventListener("change", () => {
@@ -778,8 +777,7 @@
   async function init() {
     bindEvents();
     await loadBenchmarks();
-    // Auto-load 3Y Sample Portfolio immediately so the landing page has instant visual focus!
-    processCsvText(Parsers.DEMO_CSV, "3Y Roth IRA Sample", true);
+    processCsvText(Parsers.DEMO_CSV, "3-Year Sample", true);
   }
 
   init();
