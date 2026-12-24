@@ -59,8 +59,6 @@
   const btnResetDemo = document.getElementById("btn-reset-demo");
   const btnShareCard = document.getElementById("btn-share-card");
 
-  const elStatusDot = document.getElementById("status-dot");
-  const elStatusText = document.getElementById("status-text");
   const errorBox = document.getElementById("error-box");
   const warnBox = document.getElementById("warn-box");
 
@@ -258,15 +256,8 @@
   }
 
   function updateStatusLine() {
-    if (state.isDemo) {
-      elStatusDot.classList.remove("live");
-      elStatusText.textContent =
-        "Showing 3-year sample — drop your CSV anywhere to check your own portfolio.";
-      btnResetDemo.style.display = "none";
-    } else {
-      elStatusDot.classList.add("live");
-      elStatusText.textContent = `Your file: ${state.sourceLabel} (processed locally on your device)`;
-      btnResetDemo.style.display = "inline";
+    if (btnResetDemo) {
+      btnResetDemo.style.display = state.isDemo ? "none" : "inline";
     }
   }
 
@@ -945,8 +936,9 @@
   function seedManualRows() {
     manualRowsBody.innerHTML = "";
     addManualRow("2026-01-02", "20000", "0");
-    addManualRow("2026-06-01", "26500", "5000");
-    addManualRow("2026-12-18", "29200", "0");
+    addManualRow("2026-04-01", "26500", "5000");
+    addManualRow("2026-08-03", "25200", "-2500");
+    addManualRow("2026-12-18", "28400", "0");
   }
 
   function submitManualInput() {
