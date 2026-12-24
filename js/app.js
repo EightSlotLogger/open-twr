@@ -47,6 +47,9 @@
   const warnBox = document.getElementById("warn-box");
 
   const elHeroTwr = document.getElementById("hero-twr");
+  const elHeroEdgeLabel = document.getElementById("hero-edge-label");
+  const elHeroEdge = document.getElementById("hero-edge");
+  const elHeroEdgeSub = document.getElementById("hero-edge-sub");
   const elHeroNaive = document.getElementById("hero-naive");
   const elHeroNaiveSub = document.getElementById("hero-naive-sub");
   const elHeroMeta = document.getElementById("hero-meta");
@@ -268,7 +271,8 @@
       state.activeCashflows,
       lastPt.date,
       benchDates,
-      benchCloses
+      benchCloses,
+      lastPt.nav
     );
 
     renderMetrics();
@@ -290,6 +294,20 @@
 
     elHeroTwr.textContent = fmtSignedPct(twr.totalTwrPct);
     setValueClass(elHeroTwr, twr.totalTwrPct);
+
+    elHeroEdgeLabel.textContent = `vs Same Cash in ${sym}`;
+    if (state.pme && Number.isFinite(state.pme.wealthEdgePct)) {
+      elHeroEdge.textContent = fmtSignedPct(state.pme.wealthEdgePct);
+      setValueClass(elHeroEdge, state.pme.wealthEdgePct);
+      elHeroEdgeSub.textContent =
+        state.pme.wealthEdgePct >= 0
+          ? `More ending wealth than buying ${sym}`
+          : `Less ending wealth than buying ${sym}`;
+    } else {
+      elHeroEdge.textContent = "—";
+      setValueClass(elHeroEdge, null);
+      elHeroEdgeSub.textContent = `Requires ${sym} price overlap`;
+    }
 
     elHeroNaive.textContent = fmtSignedPct(rawBalancePct);
     if (state.activeCashflows.length > 0 && Math.abs(rawBalancePct - twr.totalTwrPct) > 0.05) {
@@ -542,9 +560,10 @@
     ctx.font = "800 68px SF Mono, Menlo, monospace";
     ctx.fillText(fmtSignedPct(twr.totalTwrPct), 56, 168);
 
+    const pmeEdge = state.pme && Number.isFinite(state.pme.wealthEdgePct) ? state.pme.wealthEdgePct : spread;
     const stats = [
       { label: "ANNUALIZED CAGR", val: fmtSignedPct(twr.cagrPct), col: "#F8FAFC" },
-      { label: `VS ${sym}`, val: fmtSignedPct(spread), col: spread >= 0 ? "#10B981" : "#F43F5E" },
+      { label: `VS SAME CASH IN ${sym}`, val: fmtSignedPct(pmeEdge), col: pmeEdge >= 0 ? "#10B981" : "#F43F5E" },
       { label: "MAX DRAWDOWN", val: fmtSignedPct(twr.maxDrawdownPct), col: "#F43F5E" },
     ];
     let sx = 540;

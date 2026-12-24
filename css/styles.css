@@ -426,6 +426,20 @@ a:hover {
   padding-bottom: 4px;
 }
 
+.edge-number {
+  font-family: var(--font-mono);
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+
+.edge-sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .naive-number {
   font-family: var(--font-mono);
   font-size: 26px;

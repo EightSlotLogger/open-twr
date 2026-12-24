@@ -192,7 +192,7 @@
    * Public Market Equivalent (PME): simulate investing the user's exact initial NAV and
    * external cashflows into a benchmark ETF (SPY/QQQ/VTI) on the exact same dates.
    */
-  function computePmeSummary(startDate, startNav, cashflows, endDate, benchDates, benchCloses) {
+  function computePmeSummary(startDate, startNav, cashflows, endDate, benchDates, benchCloses, endNav) {
     const p0 = lookupPriceOnOrBefore(benchDates, benchCloses, startDate);
     const pEnd = lookupPriceOnOrBefore(benchDates, benchCloses, endDate);
     if (!p0 || !pEnd || !(startNav > 0)) return null;
@@ -211,10 +211,15 @@
     const endVal = shares * pEnd;
     const pmeXirrPct = computeXirrPct(startDate, startNav, cashflows, endDate, endVal);
     const simplePct = netInvested > 0 ? (endVal / netInvested - 1.0) * 100.0 : null;
+    const wealthEdgePct =
+      Number.isFinite(endNav) && endNav > 0 && endVal > 0
+        ? (endNav / endVal - 1.0) * 100.0
+        : null;
     return {
       pmeXirrPct,
       simplePct,
       endingMultiple: netInvested > 0 ? endVal / netInvested : null,
+      wealthEdgePct,
     };
   }
 

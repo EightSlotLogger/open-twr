@@ -109,9 +109,11 @@ test("Benchmark alignment & PME simulation", () => {
     [{ date: "2025-06-02", amount: 5500 }], // buys 10 shares at 550 -> total 30 shares * 600 = 18000
     "2025-12-31",
     bDates,
-    bCloses
+    bCloses,
+    19800 // Portfolio ended at 19800 vs PME 18000 -> +10.0% wealth edge
   );
   assertClose(pme.endingMultiple, 18000 / 15500, 1e-6, "PME endingMultiple");
+  assertClose(pme.wealthEdgePct, 10.0, 1e-6, "PME wealthEdgePct (+10% ahead of same-cashflow ETF)");
   assert(Number.isFinite(pme.pmeXirrPct) && pme.pmeXirrPct > 15, "PME XIRR positive");
 });
 
