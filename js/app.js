@@ -12,6 +12,7 @@
   const state = {
     benchmarks: null,
     selectedBench: "SPY",
+    isDemo: true,
     parsed: null,
     activeCashflows: [],
     rangePreset: "ALL",
@@ -27,21 +28,27 @@
   };
 
   // DOM Elements
-  const dropzone = document.getElementById("dropzone");
+  const dropOverlay = document.getElementById("drop-overlay");
   const csvInput = document.getElementById("csv-input");
-  const btnPick = document.getElementById("btn-pick-csv");
-  const btnDemoTop = document.getElementById("btn-demo-top");
-  const btnDemoHero = document.getElementById("btn-demo-hero");
+  const btnUploadTop = document.getElementById("btn-upload-top");
+  const btnOpenGuide = document.getElementById("btn-open-guide");
+  const btnCloseGuide = document.getElementById("btn-close-guide");
+  const guideModal = document.getElementById("guide-modal");
   const btnTemplate = document.getElementById("btn-template");
+  const btnResetDemo = document.getElementById("btn-reset-demo");
   const btnShareCard = document.getElementById("btn-share-card");
+
+  const elModeStrip = document.getElementById("mode-strip");
+  const elModeBadge = document.getElementById("mode-badge");
+  const elModeDesc = document.getElementById("mode-desc");
   const elRangeStart = document.getElementById("range-start");
   const elRangeEnd = document.getElementById("range-end");
   const errorBox = document.getElementById("error-box");
   const warnBox = document.getElementById("warn-box");
-  const resultsSection = document.getElementById("results-section");
 
-  const elSourceBadge = document.getElementById("source-badge");
   const elHeroTwr = document.getElementById("hero-twr");
+  const elHeroNaive = document.getElementById("hero-naive");
+  const elHeroNaiveSub = document.getElementById("hero-naive-sub");
   const elHeroMeta = document.getElementById("hero-meta");
   const elMetricCagr = document.getElementById("metric-cagr");
   const elMetricXirr = document.getElementById("metric-xirr");
@@ -71,6 +78,16 @@
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })}`;
+  }
+
+  function fmtCompactCurrency(val) {
+    if (val === null || val === undefined || !Number.isFinite(val)) return "—";
+    const abs = Math.abs(val);
+    const sign = val < 0 ? "-" : val > 0 ? "+" : "";
+    if (abs >= 1000) {
+      return `${sign}$${(abs / 1000).toFixed(abs % 1000 === 0 ? 0 : 1)}k`;
+    }
+    return `${sign}$${abs.toFixed(0)}`;
   }
 
   function setValueClass(el, val) {
@@ -122,7 +139,7 @@
       }
     }
     if (state.benchmarks && elBenchUpdated) {
-      elBenchUpdated.textContent = `Benchmarks (SPY/QQQ/VTI) through ${state.benchmarks.end_date}`;
+      elBenchUpdated.textContent = `SPY / QQQ / VTI closes through ${state.benchmarks.end_date}`;
     }
   }
 
@@ -133,11 +150,28 @@
     return d.toISOString().slice(0, 10);
   }
 
+  function updateModeStrip() {
+    if (state.isDemo) {
+      elModeStrip.classList.add("is-demo");
+      elModeBadge.textContent = "Sample Portfolio";
+      elModeBadge.className = "mode-badge demo";
+      elModeDesc.textContent =
+        "3-Year Roth IRA Demo (+$7k annual deposits). Drag & drop your own CSV anywhere to replace.";
+      btnResetDemo.style.display = "none";
+    } else {
+      elModeStrip.classList.remove("is-demo");
+      elModeBadge.textContent = "Your Portfolio";
+      elModeBadge.className = "mode-badge user";
+      elModeDesc.textContent = `${state.sourceLabel} · Calculated 100% locally in browser RAM.`;
+      btnResetDemo.style.display = "inline-flex";
+    }
+  }
+
   function setRangePreset(preset) {
     if (!state.parsed) return;
     state.rangePreset = preset;
     document.querySelectorAll(".range-pill").forEach((b) => {
-      b.classList.toggle("active", b.getAttribute("data-range") === preset);
+      b.classList.toggle("active-emerald", b.getAttribute("data-range") === preset);
     });
 
     const minD = state.minDate;
@@ -193,13 +227,14 @@
     recomputeBenchmarkAndRender();
   }
 
-  function processCsvText(csvText, sourceLabel) {
+  function processCsvText(csvText, sourceLabel, isDemo) {
     clearAlerts();
     try {
       const parsed = Parsers.parseBrokerCsv(csvText);
       showWarnings(parsed.warnings);
       const fullTwr = Engine.computeTwrSeries(parsed.valuations, parsed.cashflows);
 
+      state.isDemo = Boolean(isDemo);
       state.parsed = parsed;
       state.sourceLabel = sourceLabel || parsed.broker;
       state.minDate = fullTwr.startDate;
@@ -209,8 +244,7 @@
       elRangeEnd.min = fullTwr.startDate;
       elRangeEnd.max = fullTwr.endDate;
 
-      dropzone.classList.add("compact");
-      resultsSection.classList.add("visible");
+      updateModeStrip();
       setRangePreset("ALL");
     } catch (err) {
       showError(err && err.message ? err.message : "Failed to parse CSV file.");
@@ -249,12 +283,26 @@
       state.benchSeries.length > 0 ? state.benchSeries[state.benchSeries.length - 1] : 0;
     const alphaPct = twr.totalTwrPct - benchEnd;
 
-    elSourceBadge.textContent = state.sourceLabel;
+    const firstPt = twr.series[0];
+    const lastPt = twr.series[twr.series.length - 1];
+    const rawBalancePct = (lastPt.nav / firstPt.nav - 1.0) * 100.0;
+    const netFlow = state.activeCashflows.reduce((acc, f) => acc + f.amount, 0);
+
     elHeroTwr.textContent = fmtSignedPct(twr.totalTwrPct);
     setValueClass(elHeroTwr, twr.totalTwrPct);
 
+    elHeroNaive.textContent = fmtSignedPct(rawBalancePct);
+    if (state.activeCashflows.length > 0 && Math.abs(rawBalancePct - twr.totalTwrPct) > 0.05) {
+      elHeroNaive.classList.remove("no-strike");
+      const dir = netFlow >= 0 ? "Inflated" : "Dragged";
+      elHeroNaiveSub.textContent = `${dir} by ${fmtCompactCurrency(netFlow)} net cashflows`;
+    } else {
+      elHeroNaive.classList.add("no-strike");
+      elHeroNaiveSub.textContent = "No deposits in this range";
+    }
+
     const flowCount = state.activeCashflows.length;
-    elHeroMeta.textContent = `${twr.startDate} → ${twr.endDate}  ·  ${twr.series.length} snapshots  ·  ${flowCount} external cashflow${flowCount === 1 ? "" : "s"}  ·  vs ${sym}: ${fmtSignedPct(alphaPct)}`;
+    elHeroMeta.textContent = `${twr.startDate} → ${twr.endDate}  ·  vs ${sym}: ${fmtSignedPct(alphaPct)}  ·  ${flowCount} external cashflow${flowCount === 1 ? "" : "s"}`;
 
     elMetricCagr.textContent = fmtSignedPct(twr.cagrPct);
     setValueClass(elMetricCagr, twr.cagrPct);
@@ -270,14 +318,14 @@
       setValueClass(elMetricPme, state.pme.pmeXirrPct);
       if (Number.isFinite(state.xirrPct)) {
         const diff = state.xirrPct - state.pme.pmeXirrPct;
-        elMetricPmeSub.textContent = `Same cashflows in ${sym} (Your XIRR ${diff >= 0 ? "+" : ""}${diff.toFixed(2)}%/yr)`;
+        elMetricPmeSub.textContent = `Your XIRR ${diff >= 0 ? "+" : ""}${diff.toFixed(2)}%/yr vs ${sym}`;
       } else {
-        elMetricPmeSub.textContent = `Annualized XIRR if deposits bought ${sym}`;
+        elMetricPmeSub.textContent = `Same cashflows in ${sym}`;
       }
     } else {
       elMetricPme.textContent = "—";
       setValueClass(elMetricPme, null);
-      elMetricPmeSub.textContent = `Requires ${sym} price overlap`;
+      elMetricPmeSub.textContent = `Requires ${sym} overlap`;
     }
 
     elLegendPort.textContent = `Portfolio TWR (${fmtSignedPct(twr.totalTwrPct)})`;
@@ -290,11 +338,11 @@
     const sym = state.selectedBench;
 
     const W = 980;
-    const H = 340;
-    const padL = 56;
-    const padR = 20;
-    const padT = 20;
-    const padB = 34;
+    const H = 320;
+    const padL = 54;
+    const padR = 18;
+    const padT = 18;
+    const padB = 32;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
@@ -313,32 +361,28 @@
       series.length <= 1 ? padL : padL + (i / (series.length - 1)) * plotW;
     const yOf = (v) => padT + ((yMax - v) / (yMax - yMin)) * plotH;
 
-    // Grid lines (5 ticks)
-    const ticks = 5;
+    const ticks = 4;
     let gridSvg = "";
     for (let t = 0; t <= ticks; t++) {
       const val = yMin + (t / ticks) * (yMax - yMin);
       const y = yOf(val);
-      gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#1E283B" stroke-dasharray="3 4" />`;
-      gridSvg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#6F809B" font-size="11" font-family="SF Mono, monospace">${val >= 0 ? "+" : ""}${val.toFixed(0)}%</text>`;
+      gridSvg += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="#1E293B" stroke-dasharray="3 4" />`;
+      gridSvg += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#64748B" font-size="11" font-family="SF Mono, monospace">${val >= 0 ? "+" : ""}${val.toFixed(0)}%</text>`;
     }
 
-    // Zero baseline
     const yZero = yOf(0);
     if (yZero >= padT && yZero <= H - padB) {
       gridSvg += `<line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="#334155" stroke-width="1.2" />`;
     }
 
-    // X-axis date labels (up to 6 evenly spaced)
     const xCount = Math.min(6, series.length);
     for (let k = 0; k < xCount; k++) {
       const idx = Math.round((k / Math.max(1, xCount - 1)) * (series.length - 1));
       const x = xOf(idx);
       const anchor = k === 0 ? "start" : k === xCount - 1 ? "end" : "middle";
-      gridSvg += `<text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="${anchor}" fill="#6F809B" font-size="11" font-family="SF Mono, monospace">${series[idx].date}</text>`;
+      gridSvg += `<text x="${x.toFixed(1)}" y="${H - 9}" text-anchor="${anchor}" fill="#64748B" font-size="11" font-family="SF Mono, monospace">${series[idx].date}</text>`;
     }
 
-    // Build paths
     const portPts = series.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.twrPct).toFixed(1)}`);
     const benchPts = series.map((_, i) => `${xOf(i).toFixed(1)},${yOf(bench[i] || 0).toFixed(1)}`);
     const portLine = `M ${portPts.join(" L ")}`;
@@ -346,14 +390,13 @@
     const areaBaseY = Math.min(H - padB, Math.max(padT, yZero));
     const portArea = `${portLine} L ${xOf(series.length - 1).toFixed(1)},${areaBaseY.toFixed(1)} L ${xOf(0).toFixed(1)},${areaBaseY.toFixed(1)} Z`;
 
-    // Cashflow markers along portfolio curve
     let cfMarkers = "";
     for (let i = 1; i < series.length; i++) {
       if (Math.abs(series[i].cf) > 1e-9) {
         const cx = xOf(i).toFixed(1);
         const cy = yOf(series[i].twrPct).toFixed(1);
         const col = series[i].cf > 0 ? "#F59E0B" : "#F43F5E";
-        cfMarkers += `<circle cx="${cx}" cy="${cy}" r="4" fill="${col}" stroke="#090C11" stroke-width="1.5" />`;
+        cfMarkers += `<circle cx="${cx}" cy="${cy}" r="4" fill="${col}" stroke="#080B10" stroke-width="1.5" />`;
       }
     }
 
@@ -361,7 +404,7 @@
     elChartSvg.innerHTML = `
       <defs>
         <linearGradient id="portGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#10B981" stop-opacity="0.28" />
+          <stop offset="0%" stop-color="#10B981" stop-opacity="0.26" />
           <stop offset="100%" stop-color="#10B981" stop-opacity="0.01" />
         </linearGradient>
       </defs>
@@ -371,12 +414,11 @@
       <path d="${portLine}" fill="none" stroke="#10B981" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" />
       ${cfMarkers}
       <line id="hover-line" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="#94A3B8" stroke-width="1" stroke-dasharray="3 3" opacity="0" />
-      <circle id="hover-dot-port" cx="0" cy="0" r="5" fill="#10B981" stroke="#090C11" stroke-width="2" opacity="0" />
-      <circle id="hover-dot-bench" cx="0" cy="0" r="4.5" fill="#38BDF8" stroke="#090C11" stroke-width="2" opacity="0" />
+      <circle id="hover-dot-port" cx="0" cy="0" r="5" fill="#10B981" stroke="#080B10" stroke-width="2" opacity="0" />
+      <circle id="hover-dot-bench" cx="0" cy="0" r="4.5" fill="#38BDF8" stroke="#080B10" stroke-width="2" opacity="0" />
       <rect id="hover-capture" x="${padL}" y="${padT}" width="${plotW}" height="${plotH}" fill="transparent" style="cursor:crosshair" />
     `;
 
-    // Interactive crosshair
     const capture = document.getElementById("hover-capture");
     const hLine = document.getElementById("hover-line");
     const hDotP = document.getElementById("hover-dot-port");
@@ -413,7 +455,7 @@
         <div class="tt-date">${pt.date}</div>
         <div class="tt-row"><span style="color:#10B981">Portfolio TWR</span><span>${fmtSignedPct(pt.twrPct)}</span></div>
         <div class="tt-row"><span style="color:#38BDF8">${sym}</span><span>${fmtSignedPct(bVal)}</span></div>
-        <div class="tt-row"><span style="color:#A3B1C6">Spread</span><span>${fmtSignedPct(pt.twrPct - bVal)}</span></div>
+        <div class="tt-row"><span style="color:#94A3B8">Spread</span><span>${fmtSignedPct(pt.twrPct - bVal)}</span></div>
         ${cfLine}
       `;
       elChartTooltip.classList.add("show");
@@ -438,10 +480,10 @@
   function renderAuditTable() {
     const flows = state.activeCashflows || [];
     const series = state.twr.series || [];
-    elAuditCount.textContent = `${flows.length} cashflow${flows.length === 1 ? "" : "s"} · ${series.length} valuation points`;
+    elAuditCount.textContent = `${flows.length} cashflow${flows.length === 1 ? "" : "s"} · ${series.length} snapshots`;
 
     if (flows.length === 0) {
-      elAuditBody.innerHTML = `<tr><td colspan="4" style="color:#6F809B">No external deposits or withdrawals detected (pure buy-and-hold period).</td></tr>`;
+      elAuditBody.innerHTML = `<tr><td colspan="4" style="color:#64748B">No external deposits or withdrawals in this date range.</td></tr>`;
       return;
     }
     elAuditBody.innerHTML = flows
@@ -459,8 +501,8 @@
   }
 
   /**
-   * Export a crisp 1200x675 Privacy Share Card (PNG) with STRICTLY percentage-only metrics
-   * and ZERO dollar amounts ($), safe for public sharing on Reddit/X/Bluesky/Threads.
+   * Export 1200x675 Privacy Share Card (PNG) with STRICTLY percentage-only metrics
+   * and ZERO dollar amounts ($).
    */
   function exportPrivacyShareCard() {
     if (!state.twr) return;
@@ -477,34 +519,29 @@
     canvas.height = H;
     const ctx = canvas.getContext("2d");
 
-    // Background
-    ctx.fillStyle = "#090C11";
+    ctx.fillStyle = "#080B10";
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle border card
-    ctx.strokeStyle = "#1E283B";
+    ctx.strokeStyle = "#1E293B";
     ctx.lineWidth = 2;
     ctx.strokeRect(24, 24, W - 48, H - 48);
 
-    // Header brand
     ctx.fillStyle = "#10B981";
     ctx.fillRect(56, 56, 10, 28);
     ctx.fillStyle = "#F8FAFC";
     ctx.font = "700 22px -apple-system, Inter, sans-serif";
     ctx.fillText("OPEN-TWR  ·  VERIFIED TIME-WEIGHTED RETURN", 78, 78);
 
-    ctx.fillStyle = "#6F809B";
+    ctx.fillStyle = "#64748B";
     ctx.font = "600 16px SF Mono, Menlo, monospace";
     ctx.textAlign = "right";
     ctx.fillText(`${twr.startDate}  →  ${twr.endDate}`, W - 56, 76);
     ctx.textAlign = "left";
 
-    // Hero TWR %
     ctx.fillStyle = twr.totalTwrPct >= 0 ? "#10B981" : "#F43F5E";
     ctx.font = "800 68px SF Mono, Menlo, monospace";
     ctx.fillText(fmtSignedPct(twr.totalTwrPct), 56, 168);
 
-    // Secondary % pills (ZERO $ amounts)
     const stats = [
       { label: "ANNUALIZED CAGR", val: fmtSignedPct(twr.cagrPct), col: "#F8FAFC" },
       { label: `VS ${sym}`, val: fmtSignedPct(spread), col: spread >= 0 ? "#10B981" : "#F43F5E" },
@@ -512,7 +549,7 @@
     ];
     let sx = 540;
     for (const st of stats) {
-      ctx.fillStyle = "#6F809B";
+      ctx.fillStyle = "#64748B";
       ctx.font = "600 13px SF Mono, Menlo, monospace";
       ctx.fillText(st.label, sx, 124);
       ctx.fillStyle = st.col;
@@ -521,7 +558,6 @@
       sx += 210;
     }
 
-    // Plot area
     const pL = 72;
     const pR = W - 64;
     const pT = 220;
@@ -544,8 +580,7 @@
     const xOf = (i) => pL + (i / Math.max(1, series.length - 1)) * pW;
     const yOf = (v) => pT + ((yMax - v) / (yMax - yMin)) * pH;
 
-    // Grid
-    ctx.strokeStyle = "#1E283B";
+    ctx.strokeStyle = "#1E293B";
     ctx.lineWidth = 1;
     for (let t = 0; t <= 4; t++) {
       const v = yMin + (t / 4) * (yMax - yMin);
@@ -554,14 +589,13 @@
       ctx.moveTo(pL, y);
       ctx.lineTo(pR, y);
       ctx.stroke();
-      ctx.fillStyle = "#6F809B";
+      ctx.fillStyle = "#64748B";
       ctx.font = "500 13px SF Mono, Menlo, monospace";
       ctx.textAlign = "right";
       ctx.fillText(`${v >= 0 ? "+" : ""}${v.toFixed(0)}%`, pL - 10, y + 4);
     }
     ctx.textAlign = "left";
 
-    // Benchmark dashed line
     ctx.save();
     ctx.strokeStyle = "#38BDF8";
     ctx.lineWidth = 2.5;
@@ -576,7 +610,6 @@
     ctx.stroke();
     ctx.restore();
 
-    // Portfolio solid line
     ctx.strokeStyle = "#10B981";
     ctx.lineWidth = 3.5;
     ctx.beginPath();
@@ -588,7 +621,6 @@
     }
     ctx.stroke();
 
-    // Legend & Footer
     ctx.fillStyle = "#10B981";
     ctx.fillRect(56, 616, 16, 4);
     ctx.fillStyle = "#F8FAFC";
@@ -597,10 +629,10 @@
 
     ctx.fillStyle = "#38BDF8";
     ctx.fillRect(340, 616, 16, 4);
-    ctx.fillStyle = "#A3B1C6";
+    ctx.fillStyle = "#94A3B8";
     ctx.fillText(`${sym} (${fmtSignedPct(benchEnd)})`, 364, 623);
 
-    ctx.fillStyle = "#6F809B";
+    ctx.fillStyle = "#64748B";
     ctx.font = "500 14px -apple-system, Inter, sans-serif";
     ctx.textAlign = "right";
     ctx.fillText("100% Local · Zero Dollar Amounts Shown · Not Financial Advice", W - 56, 623);
@@ -625,7 +657,7 @@
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
-      processCsvText(String(reader.result || ""), file.name);
+      processCsvText(String(reader.result || ""), file.name, false);
     };
     reader.onerror = () => {
       showError("Could not read file in browser.");
@@ -634,14 +666,11 @@
   }
 
   function bindEvents() {
-    btnPick.addEventListener("click", (e) => {
-      e.stopPropagation();
-      csvInput.click();
-    });
-
-    dropzone.addEventListener("click", (e) => {
-      if (e.target.closest("button")) return;
-      csvInput.click();
+    btnUploadTop.addEventListener("click", () => csvInput.click());
+    btnTemplate.addEventListener("click", downloadTemplateCsv);
+    btnShareCard.addEventListener("click", exportPrivacyShareCard);
+    btnResetDemo.addEventListener("click", () => {
+      processCsvText(Parsers.DEMO_CSV, "3Y Roth IRA Sample", true);
     });
 
     csvInput.addEventListener("change", () => {
@@ -651,54 +680,50 @@
       }
     });
 
-    dropzone.addEventListener("dragover", (e) => {
+    // Full-window drag-and-drop
+    let dragDepth = 0;
+    window.addEventListener("dragenter", (e) => {
       e.preventDefault();
-      dropzone.classList.add("dragover");
+      dragDepth++;
+      dropOverlay.classList.add("active");
     });
-
-    dropzone.addEventListener("dragleave", () => {
-      dropzone.classList.remove("dragover");
-    });
-
-    dropzone.addEventListener("drop", (e) => {
+    window.addEventListener("dragover", (e) => {
       e.preventDefault();
-      dropzone.classList.remove("dragover");
+    });
+    window.addEventListener("dragleave", (e) => {
+      e.preventDefault();
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) dropOverlay.classList.remove("active");
+    });
+    window.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dragDepth = 0;
+      dropOverlay.classList.remove("active");
       if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) {
         handleFile(e.dataTransfer.files[0]);
       }
     });
 
-    const loadDemo = (e) => {
-      e.stopPropagation();
-      processCsvText(Parsers.DEMO_CSV, "Demo Portfolio (3Y Roth IRA w/ +$7k Deposits)");
-    };
-    btnDemoTop.addEventListener("click", loadDemo);
-    btnDemoHero.addEventListener("click", loadDemo);
-    btnTemplate.addEventListener("click", (e) => {
-      e.stopPropagation();
-      downloadTemplateCsv();
-    });
-    btnShareCard.addEventListener("click", exportPrivacyShareCard);
-
+    // Benchmark pills
     document.querySelectorAll(".bench-pill").forEach((btn) => {
       btn.addEventListener("click", () => {
-        document.querySelectorAll(".bench-pill").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
+        document.querySelectorAll(".bench-pill").forEach((b) => b.classList.remove("active-sky"));
+        btn.classList.add("active-sky");
         state.selectedBench = btn.getAttribute("data-bench") || "SPY";
         recomputeBenchmarkAndRender();
       });
     });
 
+    // Date range presets
     document.querySelectorAll(".range-pill").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const preset = btn.getAttribute("data-range") || "ALL";
-        setRangePreset(preset);
+        setRangePreset(btn.getAttribute("data-range") || "ALL");
       });
     });
 
     const onCustomDateChange = () => {
       if (!state.parsed) return;
-      document.querySelectorAll(".range-pill").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".range-pill").forEach((b) => b.classList.remove("active-emerald"));
       state.rangePreset = "CUSTOM";
       state.rangeStart = elRangeStart.value || state.minDate;
       state.rangeEnd = elRangeEnd.value || state.maxDate;
@@ -706,6 +731,18 @@
     };
     elRangeStart.addEventListener("change", onCustomDateChange);
     elRangeEnd.addEventListener("change", onCustomDateChange);
+
+    // Guide Modal
+    const openModal = () => guideModal.classList.add("open");
+    const closeModal = () => guideModal.classList.remove("open");
+    btnOpenGuide.addEventListener("click", openModal);
+    btnCloseGuide.addEventListener("click", closeModal);
+    guideModal.addEventListener("click", (e) => {
+      if (e.target === guideModal) closeModal();
+    });
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeModal();
+    });
 
     document.querySelectorAll(".guide-tab").forEach((tab) => {
       tab.addEventListener("click", () => {
@@ -722,6 +759,8 @@
   async function init() {
     bindEvents();
     await loadBenchmarks();
+    // Auto-load 3Y Sample Portfolio immediately so the landing page has instant visual focus!
+    processCsvText(Parsers.DEMO_CSV, "3Y Roth IRA Sample", true);
   }
 
   init();
