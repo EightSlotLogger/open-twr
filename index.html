@@ -102,18 +102,27 @@
       </div>
 
       <div class="controls-row">
-        <div class="pill-group" role="group" aria-label="Compare Against ETF">
-          <button class="pill-btn bench-pill active-sky" data-bench="SPY" type="button">S&amp;P 500 (SPY)</button>
-          <button class="pill-btn bench-pill" data-bench="QQQ" type="button">Nasdaq (QQQ)</button>
-          <button class="pill-btn bench-pill" data-bench="VTI" type="button">Total US (VTI)</button>
-          <button class="pill-btn bench-pill" data-bench="ALL3" type="button">All 3 ETFs</button>
+        <div class="bench-selector" role="group" aria-label="Compare Against ETF">
+          <span class="ctrl-label">Compare</span>
+          <button class="bench-btn bench-pill active-sky" data-bench="SPY" type="button">
+            <span class="dot dot-spy"></span>S&amp;P 500 (SPY)
+          </button>
+          <button class="bench-btn bench-pill" data-bench="QQQ" type="button">
+            <span class="dot dot-qqq"></span>Nasdaq (QQQ)
+          </button>
+          <button class="bench-btn bench-pill" data-bench="VTI" type="button">
+            <span class="dot dot-vti"></span>Total US (VTI)
+          </button>
+          <button class="bench-btn bench-pill" data-bench="ALL3" type="button">
+            <span class="dot dot-all3"></span>All 3 ETFs
+          </button>
         </div>
 
-        <div class="pill-group" role="group" aria-label="Timeframe">
-          <button class="pill-btn range-pill active-emerald" data-range="ALL" type="button">ALL</button>
-          <button class="pill-btn range-pill" data-range="YTD" type="button">YTD</button>
-          <button class="pill-btn range-pill" data-range="1Y" type="button">1Y</button>
-          <button class="pill-btn range-pill" data-range="3Y" type="button">3Y</button>
+        <div class="time-track" role="group" aria-label="Timeframe">
+          <button class="range-btn range-pill active-emerald" data-range="ALL" type="button">ALL</button>
+          <button class="range-btn range-pill" data-range="YTD" type="button">YTD</button>
+          <button class="range-btn range-pill" data-range="1Y" type="button">1Y</button>
+          <button class="range-btn range-pill" data-range="3Y" type="button">3Y</button>
         </div>
       </div>
 

@@ -451,9 +451,17 @@ a:hover {
   .controls-row {
     gap: 10px;
   }
-  .pill-btn {
+  .bench-btn {
     padding: 6px 10px;
     font-size: 12px;
+  }
+  .time-track {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .range-btn {
+    flex: 1 1 0;
+    text-align: center;
   }
   .stats-header {
     align-items: flex-start;
@@ -575,50 +583,125 @@ a:hover {
   color: var(--ink);
 }
 
-/* Streamlined Control Strip */
+/* Streamlined Control Strip: Distinct ETF Selector vs Segmented Timeframe Track */
 .controls-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
-.pill-group {
+.bench-selector {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
-.pill-btn {
-  padding: 6px 12px;
-  border-radius: 999px;
+.ctrl-label {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--dim);
+  margin-right: 2px;
+}
+
+.bench-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 10px;
   border: 1px solid var(--border-hi);
-  background: transparent;
+  background: var(--surface-elev);
   color: var(--muted);
   font-size: 12.5px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.14s ease;
+  transition: transform 0.12s ease, border-color 0.14s ease, background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 
-.pill-btn:hover {
+.bench-btn:hover {
   color: var(--ink);
   border-color: var(--sky);
+  transform: translateY(-1px);
 }
 
-.pill-btn.active-sky {
-  background: var(--sky-soft);
+.bench-btn.active-sky {
+  background: rgba(56, 189, 248, 0.16);
   border-color: var(--sky);
-  color: var(--sky);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25), 0 6px 16px rgba(56, 189, 248, 0.12);
 }
 
-.pill-btn.active-emerald {
-  background: var(--emerald-soft);
-  border-color: var(--emerald);
-  color: var(--emerald);
+.bench-btn[data-bench="QQQ"].active-sky {
+  background: rgba(167, 139, 250, 0.16);
+  border-color: #a78bfa;
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.25), 0 6px 16px rgba(167, 139, 250, 0.12);
+}
+
+.bench-btn[data-bench="VTI"].active-sky {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: var(--amber);
+  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25), 0 6px 16px rgba(245, 158, 11, 0.12);
+}
+
+.bench-btn[data-bench="ALL3"].active-sky {
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(167, 139, 250, 0.18));
+  border-color: #a78bfa;
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.28), 0 6px 16px rgba(56, 189, 248, 0.14);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.dot-spy { background: var(--sky); }
+.dot-qqq { background: #a78bfa; }
+.dot-vti { background: var(--amber); }
+.dot-all3 {
+  background: conic-gradient(var(--sky) 0deg 120deg, #a78bfa 120deg 240deg, var(--amber) 240deg 360deg);
+}
+
+/* Recessed Segmented Track for Timeframe */
+.time-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.range-btn {
+  padding: 5px 12px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.range-btn:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.range-btn.active-emerald {
+  background: var(--emerald);
+  color: #03150e;
 }
 
 .date-input {
