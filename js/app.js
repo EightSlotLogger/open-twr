@@ -866,12 +866,12 @@
     }
     ctx.stroke();
 
-    // Subtle watermark inside chart plot area (survives cropping; full https URL for OCR tap)
+    // Visible link watermark inside chart plot area (survives cropping)
     ctx.save();
-    ctx.fillStyle = isLight ? "rgba(15, 23, 42, 0.09)" : "rgba(248, 250, 252, 0.1)";
+    ctx.fillStyle = isLight ? "rgba(2, 132, 199, 0.28)" : "rgba(56, 189, 248, 0.3)";
     ctx.font = "700 20px SF Mono, Menlo, monospace";
     ctx.textAlign = "right";
-    ctx.fillText("https://eightslotlogger.github.io/open-twr/", pR - 12, pT + 30);
+    ctx.fillText("🔗 https://eightslotlogger.github.io/open-twr/", pR - 12, pT + 30);
     ctx.restore();
 
     ctx.fillStyle = greenCol;
@@ -891,10 +891,10 @@
       lx += 145;
     }
 
-    ctx.fillStyle = dimCol;
-    ctx.font = "600 13px SF Mono, Menlo, monospace";
+    ctx.fillStyle = isLight ? "#0284C7" : "#38BDF8";
+    ctx.font = "700 14px SF Mono, Menlo, monospace";
     ctx.textAlign = "right";
-    ctx.fillText("https://eightslotlogger.github.io/open-twr/", W - 56, 623);
+    ctx.fillText("🔗 https://eightslotlogger.github.io/open-twr/", W - 56, 623);
 
     const link = document.createElement("a");
     link.download = `open-twr-${twr.startDate}-to-${twr.endDate}.png`;
