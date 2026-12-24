@@ -13,6 +13,12 @@
     benchmarks: null,
     selectedBench: "SPY",
     parsed: null,
+    activeCashflows: [],
+    rangePreset: "ALL",
+    rangeStart: "",
+    rangeEnd: "",
+    minDate: "",
+    maxDate: "",
     twr: null,
     xirrPct: null,
     benchSeries: [],
@@ -28,6 +34,8 @@
   const btnDemoHero = document.getElementById("btn-demo-hero");
   const btnTemplate = document.getElementById("btn-template");
   const btnShareCard = document.getElementById("btn-share-card");
+  const elRangeStart = document.getElementById("range-start");
+  const elRangeEnd = document.getElementById("range-end");
   const errorBox = document.getElementById("error-box");
   const warnBox = document.getElementById("warn-box");
   const resultsSection = document.getElementById("results-section");
@@ -118,30 +126,92 @@
     }
   }
 
+  function subtractYearsIso(isoDate, years) {
+    const parts = String(isoDate).split("-").map(Number);
+    if (parts.length !== 3) return isoDate;
+    const d = new Date(Date.UTC(parts[0] - years, parts[1] - 1, parts[2]));
+    return d.toISOString().slice(0, 10);
+  }
+
+  function setRangePreset(preset) {
+    if (!state.parsed) return;
+    state.rangePreset = preset;
+    document.querySelectorAll(".range-pill").forEach((b) => {
+      b.classList.toggle("active", b.getAttribute("data-range") === preset);
+    });
+
+    const minD = state.minDate;
+    const maxD = state.maxDate;
+    let startD = minD;
+    if (preset === "YTD") {
+      const yr = maxD.slice(0, 4);
+      startD = `${yr}-01-01` > minD ? `${yr}-01-01` : minD;
+    } else if (preset === "1Y") {
+      const cand = subtractYearsIso(maxD, 1);
+      startD = cand > minD ? cand : minD;
+    } else if (preset === "3Y") {
+      const cand = subtractYearsIso(maxD, 3);
+      startD = cand > minD ? cand : minD;
+    }
+    state.rangeStart = startD;
+    state.rangeEnd = maxD;
+    elRangeStart.value = startD;
+    elRangeEnd.value = maxD;
+    applyDateRangeAndRender();
+  }
+
+  function applyDateRangeAndRender() {
+    if (!state.parsed) return;
+    errorBox.textContent = "";
+    errorBox.classList.remove("show");
+
+    const sliced = Engine.sliceDataByDateRange(
+      state.parsed.valuations,
+      state.parsed.cashflows,
+      state.rangeStart,
+      state.rangeEnd
+    );
+    if (sliced.error) {
+      showError(sliced.error);
+      return;
+    }
+
+    const twr = Engine.computeTwrSeries(sliced.valuations, sliced.cashflows);
+    const firstPt = twr.series[0];
+    const lastPt = twr.series[twr.series.length - 1];
+    const xirrPct = Engine.computeXirrPct(
+      firstPt.date,
+      firstPt.nav,
+      sliced.cashflows,
+      lastPt.date,
+      lastPt.nav
+    );
+
+    state.activeCashflows = sliced.cashflows;
+    state.twr = twr;
+    state.xirrPct = xirrPct;
+    recomputeBenchmarkAndRender();
+  }
+
   function processCsvText(csvText, sourceLabel) {
     clearAlerts();
     try {
       const parsed = Parsers.parseBrokerCsv(csvText);
       showWarnings(parsed.warnings);
-      const twr = Engine.computeTwrSeries(parsed.valuations, parsed.cashflows);
-      const firstPt = twr.series[0];
-      const lastPt = twr.series[twr.series.length - 1];
-      const xirrPct = Engine.computeXirrPct(
-        firstPt.date,
-        firstPt.nav,
-        parsed.cashflows,
-        lastPt.date,
-        lastPt.nav
-      );
+      const fullTwr = Engine.computeTwrSeries(parsed.valuations, parsed.cashflows);
 
       state.parsed = parsed;
-      state.twr = twr;
-      state.xirrPct = xirrPct;
       state.sourceLabel = sourceLabel || parsed.broker;
+      state.minDate = fullTwr.startDate;
+      state.maxDate = fullTwr.endDate;
+      elRangeStart.min = fullTwr.startDate;
+      elRangeStart.max = fullTwr.endDate;
+      elRangeEnd.min = fullTwr.startDate;
+      elRangeEnd.max = fullTwr.endDate;
 
       dropzone.classList.add("compact");
       resultsSection.classList.add("visible");
-      recomputeBenchmarkAndRender();
+      setRangePreset("ALL");
     } catch (err) {
       showError(err && err.message ? err.message : "Failed to parse CSV file.");
     }
@@ -161,7 +231,7 @@
     state.pme = Engine.computePmeSummary(
       firstPt.date,
       firstPt.nav,
-      state.parsed.cashflows,
+      state.activeCashflows,
       lastPt.date,
       benchDates,
       benchCloses
@@ -183,7 +253,7 @@
     elHeroTwr.textContent = fmtSignedPct(twr.totalTwrPct);
     setValueClass(elHeroTwr, twr.totalTwrPct);
 
-    const flowCount = state.parsed.cashflows.length;
+    const flowCount = state.activeCashflows.length;
     elHeroMeta.textContent = `${twr.startDate} → ${twr.endDate}  ·  ${twr.series.length} snapshots  ·  ${flowCount} external cashflow${flowCount === 1 ? "" : "s"}  ·  vs ${sym}: ${fmtSignedPct(alphaPct)}`;
 
     elMetricCagr.textContent = fmtSignedPct(twr.cagrPct);
@@ -366,7 +436,7 @@
   }
 
   function renderAuditTable() {
-    const flows = state.parsed.cashflows || [];
+    const flows = state.activeCashflows || [];
     const series = state.twr.series || [];
     elAuditCount.textContent = `${flows.length} cashflow${flows.length === 1 ? "" : "s"} · ${series.length} valuation points`;
 
@@ -616,6 +686,35 @@
         btn.classList.add("active");
         state.selectedBench = btn.getAttribute("data-bench") || "SPY";
         recomputeBenchmarkAndRender();
+      });
+    });
+
+    document.querySelectorAll(".range-pill").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const preset = btn.getAttribute("data-range") || "ALL";
+        setRangePreset(preset);
+      });
+    });
+
+    const onCustomDateChange = () => {
+      if (!state.parsed) return;
+      document.querySelectorAll(".range-pill").forEach((b) => b.classList.remove("active"));
+      state.rangePreset = "CUSTOM";
+      state.rangeStart = elRangeStart.value || state.minDate;
+      state.rangeEnd = elRangeEnd.value || state.maxDate;
+      applyDateRangeAndRender();
+    };
+    elRangeStart.addEventListener("change", onCustomDateChange);
+    elRangeEnd.addEventListener("change", onCustomDateChange);
+
+    document.querySelectorAll(".guide-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const target = tab.getAttribute("data-guide");
+        document.querySelectorAll(".guide-tab").forEach((t) => t.classList.remove("active"));
+        document.querySelectorAll(".guide-panel").forEach((p) => p.classList.remove("active"));
+        tab.classList.add("active");
+        const panel = document.getElementById(`guide-${target}`);
+        if (panel) panel.classList.add("active");
       });
     });
   }

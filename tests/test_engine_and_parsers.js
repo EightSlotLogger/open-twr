@@ -178,6 +178,32 @@ test("Parsers: IBKR Activity Statement multi-section CSV", () => {
   assertClose(twr.totalTwrPct, 7.1, 1e-6, "IBKR TWR exact chain-link");
 });
 
+test("Date range slicing: YTD re-anchors start to 0% and excludes prior cashflows", () => {
+  const demo = Parsers.parseBrokerCsv(Parsers.DEMO_CSV);
+  const sliced = Engine.sliceDataByDateRange(
+    demo.valuations,
+    demo.cashflows,
+    "2026-01-01",
+    "2026-12-31"
+  );
+  assert(sliced.error === null, "no slice error");
+  assert(sliced.valuations[0].date === "2026-01-02", "starts on 2026-01-02");
+  // Cashflow on 2026-01-02 is already baked into 2026-01-02 starting NAV, so activeCashflows must exclude it
+  assert(sliced.cashflows.length === 0, "excludes cashflow on/before starting snapshot");
+  const twr = Engine.computeTwrSeries(sliced.valuations, sliced.cashflows);
+  assertClose(twr.series[0].twrPct, 0.0, 1e-9, "re-anchored at 0%");
+  // 2026-01-02 NAV=60850 -> 2026-12-18 NAV=78450 => +28.9236%
+  assertClose(twr.totalTwrPct, (78450 / 60850 - 1) * 100, 1e-4, "YTD 2026 exact return");
+
+  const tooShort = Engine.sliceDataByDateRange(
+    demo.valuations,
+    demo.cashflows,
+    "2026-12-18",
+    "2026-12-31"
+  );
+  assert(typeof tooShort.error === "string", "returns friendly error for <2 points");
+});
+
 test("Parsers: malformed CSV throws clear error", () => {
   let threw = false;
   try {

@@ -218,12 +218,46 @@
     };
   }
 
+  /**
+   * Slice valuations and cashflows to [startDate, endDate] inclusive.
+   * Only cashflows strictly AFTER the slice's first valuation date and <= last valuation date
+   * are kept (cashflows on/before the first snapshot are already reflected in the starting NAV).
+   */
+  function sliceDataByDateRange(valuations, cashflows, startDate, endDate) {
+    const sortedVals = (valuations || [])
+      .filter((p) => p && p.date && Number.isFinite(p.nav) && p.nav > 0)
+      .slice()
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    const filteredVals = sortedVals.filter(
+      (p) => (!startDate || p.date >= startDate) && (!endDate || p.date <= endDate)
+    );
+    if (filteredVals.length < 2) {
+      return {
+        valuations: filteredVals,
+        cashflows: [],
+        error: "Selected date range has fewer than 2 valuation snapshots. Widen the range to compute TWR.",
+      };
+    }
+    const firstDate = filteredVals[0].date;
+    const lastDate = filteredVals[filteredVals.length - 1].date;
+    const filteredFlows = (cashflows || []).filter(
+      (f) => f && f.date > firstDate && f.date <= lastDate && Number.isFinite(f.amount)
+    );
+    return {
+      valuations: filteredVals,
+      cashflows: filteredFlows,
+      error: null,
+    };
+  }
+
   const OpenTwrEngine = {
     computeTwrSeries,
     computeXirrPct,
     alignBenchmarkSeries,
     computePmeSummary,
     lookupPriceOnOrBefore,
+    sliceDataByDateRange,
   };
 
   if (typeof module !== "undefined" && module.exports) {
